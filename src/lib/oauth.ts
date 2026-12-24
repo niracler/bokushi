@@ -4,6 +4,11 @@
  * Shared by GitHub, Google, Discord, and Telegram auth endpoints.
  */
 
+import {
+    OAuth2RequestError,
+    UnexpectedErrorResponseBodyError,
+    UnexpectedResponseError,
+} from "arctic";
 import { createSession, getSessionUser } from "./auth";
 
 export type OAuthProvider = "github" | "google" | "discord" | "telegram";
@@ -72,18 +77,49 @@ export type CompleteOAuthResult =
     | { ok: true; userId: string; setCookie?: string }
     | { ok: false; errorCode: string; status: number };
 
+/** Summarize OAuth errors into safe structured metadata without leaking raw payloads or state. */
+export function summarizeOAuthError(error: unknown): Record<string, string | number> {
+    if (error instanceof OAuth2RequestError) {
+        return { category: error.name, code: error.code };
+    }
+    if (
+        error instanceof UnexpectedResponseError ||
+        error instanceof UnexpectedErrorResponseBodyError
+    ) {
+        return { category: error.name, status: error.status };
+    }
+    if (error instanceof Error) {
+        return { category: error.name };
+    }
+    return { category: "unknown" };
+}
+
 /** Restrict redirect targets to same-origin relative paths. */
 export function sanitizeRedirectUrl(raw: string | null | undefined): string {
-    if (
-        !raw?.startsWith("/") ||
-        raw.startsWith("//") ||
-        raw.includes("://") ||
-        raw.includes("\\") ||
-        /[\r\n]/.test(raw)
-    ) {
+    if (!raw?.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
         return "/";
     }
-    return raw;
+
+    for (let i = 0; i < raw.length; i++) {
+        const code = raw.charCodeAt(i);
+        if (code <= 0x1f || code === 0x7f) {
+            return "/";
+        }
+    }
+
+    try {
+        const parsed = new URL(raw, "https://redirect.invalid");
+        if (
+            parsed.origin !== "https://redirect.invalid" ||
+            !parsed.pathname.startsWith("/") ||
+            parsed.pathname.startsWith("//")
+        ) {
+            return "/";
+        }
+        return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+        return "/";
+    }
 }
 
 /** Build an absolute redirect URL on the same origin with an auth_error query parameter. */

@@ -28,13 +28,18 @@ export const POST: APIRoute = async ({ request }) => {
         return jsonResponse({ error: "Unauthorized" }, 401);
     }
 
-    let data: TelegramAuthData;
+    let rawBody: unknown;
     try {
-        data = (await request.json()) as TelegramAuthData;
+        rawBody = await request.json();
     } catch {
         return jsonResponse({ error: "Invalid JSON" }, 400);
     }
 
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+        return jsonResponse({ error: "Invalid JSON body" }, 400);
+    }
+
+    const data = rawBody as TelegramAuthData;
     if (!data.id || !data.auth_date || !data.hash) {
         return jsonResponse({ error: "Missing required fields" }, 400);
     }

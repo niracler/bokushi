@@ -898,11 +898,14 @@ declare global {
 }
 
 function showAuthFeedbackError(message: string): void {
-    const errorEl = activeTelegramForm?.querySelector<HTMLElement>(".form-error");
+    const errorEl = activeTelegramForm?.isConnected
+        ? activeTelegramForm.querySelector<HTMLElement>(".form-error")
+        : null;
     if (errorEl) {
         showError(errorEl, message);
         return;
     }
+    activeTelegramForm = null;
 
     activeAuthError = message;
     const container = document.querySelector<HTMLElement>(CONTAINER_SELECTOR);
@@ -1494,13 +1497,16 @@ async function initCommentSection() {
     const slug = container.dataset.commentSlug;
     if (!slug) return;
 
-    // Persist auth error message across the initial comment load render
+    // Reset transient auth state across Astro view transitions; keep URL error only if present
     const pageUrl = new URL(window.location.href);
     const authError = pageUrl.searchParams.get("auth_error");
+    activeTelegramForm = null;
     if (authError) {
         activeAuthError = resolveAuthErrorMessage(authError);
         pageUrl.searchParams.delete("auth_error");
         history.replaceState(null, "", pageUrl.toString());
+    } else {
+        activeAuthError = null;
     }
 
     // Fetch auth state and enabled providers before rendering (auth is integrated into the form)

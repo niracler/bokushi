@@ -13,6 +13,7 @@ import {
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
+    summarizeOAuthError,
 } from "../../../../lib/oauth";
 import { jsonResponse } from "../../../../lib/utils";
 
@@ -60,7 +61,7 @@ export const GET: APIRoute = async ({ request }) => {
         const tokens = await discord.validateAuthorizationCode(code, stateData.codeVerifier);
         accessToken = tokens.accessToken();
     } catch (error) {
-        console.error("Discord token exchange failed:", error);
+        console.error("Discord token exchange failed", summarizeOAuthError(error));
         return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
             302,
@@ -75,13 +76,23 @@ export const GET: APIRoute = async ({ request }) => {
                 "User-Agent": "bokushi-oauth",
             },
         });
-        if (!res.ok) throw new Error(`Discord API ${res.status}`);
+        if (!res.ok) {
+            console.error("Discord user fetch failed", { status: res.status });
+            return Response.redirect(
+                buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
+                302,
+            );
+        }
         discordUser = (await res.json()) as DiscordUser;
         if (!discordUser.id || !discordUser.username) {
-            throw new Error("Discord user response missing id or username");
+            console.error("Discord user response missing required fields");
+            return Response.redirect(
+                buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
+                302,
+            );
         }
     } catch (error) {
-        console.error("Discord user fetch failed:", error);
+        console.error("Discord user fetch failed", summarizeOAuthError(error));
         return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
             302,

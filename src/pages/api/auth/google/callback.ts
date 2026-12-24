@@ -12,6 +12,7 @@ import {
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
+    summarizeOAuthError,
 } from "../../../../lib/oauth";
 import { jsonResponse } from "../../../../lib/utils";
 
@@ -58,7 +59,7 @@ export const GET: APIRoute = async ({ request }) => {
         const tokens = await google.validateAuthorizationCode(code, stateData.codeVerifier);
         accessToken = tokens.accessToken();
     } catch (error) {
-        console.error("Google token exchange failed:", error);
+        console.error("Google token exchange failed", summarizeOAuthError(error));
         return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
             302,
@@ -70,11 +71,23 @@ export const GET: APIRoute = async ({ request }) => {
         const res = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
             headers: { Authorization: `Bearer ${accessToken}` },
         });
-        if (!res.ok) throw new Error(`Google userinfo ${res.status}`);
+        if (!res.ok) {
+            console.error("Google userinfo fetch failed", { status: res.status });
+            return Response.redirect(
+                buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "google_api_failed"),
+                302,
+            );
+        }
         userInfo = (await res.json()) as GoogleUserInfo;
-        if (!userInfo.sub) throw new Error("Google userinfo missing sub");
+        if (!userInfo.sub) {
+            console.error("Google userinfo missing subject");
+            return Response.redirect(
+                buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "google_api_failed"),
+                302,
+            );
+        }
     } catch (error) {
-        console.error("Google userinfo fetch failed:", error);
+        console.error("Google userinfo fetch failed", summarizeOAuthError(error));
         return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "google_api_failed"),
             302,

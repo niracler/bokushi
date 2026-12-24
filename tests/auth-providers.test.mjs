@@ -14,7 +14,9 @@ const testEnv = {};
 globalThis.__TEST_CLOUDFLARE_ENV__ = testEnv;
 
 const { createSession, verifyTelegramAuth } = await import("../src/lib/auth.ts");
-const { buildDiscordAvatarUrl, upsertOAuthUser } = await import("../src/lib/oauth.ts");
+const { buildDiscordAvatarUrl, sanitizeRedirectUrl, upsertOAuthUser } = await import(
+    "../src/lib/oauth.ts"
+);
 const {
     TELEGRAM_OIDC_ISSUER,
     TELEGRAM_OIDC_JWKS_URL,
@@ -33,7 +35,10 @@ const { GET: googleCallback } = await import("../src/pages/api/auth/google/callb
 const { GET: startDiscord } = await import("../src/pages/api/auth/discord.ts");
 const { GET: discordCallback } = await import("../src/pages/api/auth/discord/callback.ts");
 const { GET: startTelegram } = await import("../src/pages/api/auth/telegram.ts");
-const { GET: telegramOidcCallback } = await import("../src/pages/api/auth/telegram/callback.ts");
+const { GET: telegramOidcCallback, POST: telegramWidgetCallback } = await import(
+    "../src/pages/api/auth/telegram/callback.ts"
+);
+const { POST: telegramWidgetLink } = await import("../src/pages/api/auth/link/telegram.ts");
 const { GET: imageProxy } = await import("../src/pages/api/image-proxy.ts");
 const { POST: postComment } = await import("../src/pages/api/comments.ts");
 
@@ -1078,5 +1083,152 @@ test("POST /api/comments schedules Telegram notification via locals.cfContext.wa
         assert.equal(telegramCalled, true);
     } finally {
         globalThis.fetch = originalFetch;
+    }
+});
+
+// --- 8. Security Regressions: Open Redirect, Non-Object JSON Body, Sanitized OAuth Logging ---
+
+test("sanitizeRedirectUrl blocks control-char, tab, backslash, and scheme open redirects", async () => {
+    const malicious = [
+        "/\t/evil.com",
+        "/\r/evil.com",
+        "/\n/evil.com",
+        "/\x00/evil.com",
+        "//evil.com",
+        "///evil.com",
+        "/\\evil.com",
+        "https://evil.com/path",
+        "javascript:alert(1)",
+        "",
+        null,
+    ];
+    for (const candidate of malicious) {
+        assert.equal(
+            sanitizeRedirectUrl(candidate),
+            "/",
+            `Expected malicious redirect to normalize to '/': ${JSON.stringify(candidate)}`,
+        );
+    }
+
+    assert.equal(
+        sanitizeRedirectUrl("/posts/hello?sort=latest#comment-1"),
+        "/posts/hello?sort=latest#comment-1",
+    );
+
+    // End-to-end check: GET /api/auth/google?redirect=%2F%09%2Fevil.com stores "/" in KV
+    const kv = createMemoryKv();
+    const db = createMemoryAuthDb();
+    resetEnv({
+        COMMENTS_DB: db,
+        GOOGLE_CLIENT_ID: "g-id",
+        GOOGLE_CLIENT_SECRET: "g-secret",
+        SESSIONS: kv,
+    });
+    const res = await startGoogle({
+        request: new Request("https://example.com/api/auth/google?redirect=%2F%09%2Fevil.com"),
+    });
+    assert.equal(res.status, 302);
+    const state = new URL(res.headers.get("Location")).searchParams.get("state");
+    const stored = JSON.parse(await kv.get(`oauth_state:${state}`));
+    assert.equal(stored.redirectUrl, "/");
+});
+
+test("Telegram widget callback and link return 400 on non-object JSON payloads", async () => {
+    const kv = createMemoryKv();
+    const db = createMemoryAuthDb();
+    const userId = "u-json-test";
+    db.users.set(userId, {
+        id: userId,
+        name: "Tester",
+        avatar_url: null,
+        role: "user",
+        email: null,
+        created_at: new Date().toISOString(),
+        updated_at: null,
+    });
+    const cookie = cookiePairFromSetCookie(await createSession(kv, userId));
+
+    resetEnv({
+        COMMENTS_DB: db,
+        SESSIONS: kv,
+        TELEGRAM_BOT_TOKEN: "12345:bot-token",
+    });
+
+    for (const payload of ["null", "[]", '"hello"', "123"]) {
+        const cbRes = await telegramWidgetCallback({
+            request: new Request("https://example.com/api/auth/telegram/callback", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: payload,
+            }),
+        });
+        assert.equal(cbRes.status, 400, `Expected 400 from callback for body ${payload}`);
+
+        const linkRes = await telegramWidgetLink({
+            request: new Request("https://example.com/api/auth/link/telegram", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Cookie: cookie },
+                body: payload,
+            }),
+        });
+        assert.equal(linkRes.status, 400, `Expected 400 from link for body ${payload}`);
+    }
+});
+
+test("OAuth callback error logging omits raw upstream payloads and state secrets", async () => {
+    const kv = createMemoryKv();
+    const db = createMemoryAuthDb();
+    const sensitiveBody = "SENSITIVE_UPSTREAM_DIAGNOSTIC_TOKEN";
+    const sensitiveState = "SENSITIVE_OAUTH_STATE_VALUE";
+
+    resetEnv({
+        COMMENTS_DB: db,
+        GOOGLE_CLIENT_ID: "g-id",
+        GOOGLE_CLIENT_SECRET: "g-secret",
+        SESSIONS: kv,
+    });
+    await kv.put(
+        `oauth_state:${sensitiveState}`,
+        JSON.stringify({ redirectUrl: "/posts/a", mode: "login", codeVerifier: "verifier-1" }),
+    );
+
+    const originalFetch = globalThis.fetch;
+    const originalConsoleError = console.error;
+    const logged = [];
+    console.error = (...args) => logged.push(args);
+    globalThis.fetch = async (input) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url === "https://oauth2.googleapis.com/token") {
+            return Response.json(
+                {
+                    error: "invalid_grant",
+                    error_description: sensitiveBody,
+                    state: sensitiveState,
+                },
+                { status: 400 },
+            );
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+        const res = await googleCallback({
+            request: new Request(
+                `https://example.com/api/auth/google/callback?code=bad&state=${sensitiveState}`,
+            ),
+        });
+        assert.equal(res.status, 302);
+        assert.equal(
+            res.headers.get("Location"),
+            "https://example.com/posts/a?auth_error=token_exchange_failed",
+        );
+        assert.equal(logged.length, 1);
+        const serialized = JSON.stringify(logged);
+        assert.match(serialized, /invalid_grant/);
+        assert.doesNotMatch(serialized, new RegExp(sensitiveBody));
+        assert.doesNotMatch(serialized, new RegExp(sensitiveState));
+    } finally {
+        globalThis.fetch = originalFetch;
+        console.error = originalConsoleError;
     }
 });

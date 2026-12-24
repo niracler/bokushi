@@ -13,6 +13,7 @@ import {
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
+    summarizeOAuthError,
     upsertOAuthUser,
 } from "../../../../lib/oauth";
 import {
@@ -61,7 +62,7 @@ export const GET: APIRoute = async ({ request }) => {
         });
         idToken = tokens.idToken;
     } catch (error) {
-        console.error("Telegram token exchange failed:", error);
+        console.error("Telegram token exchange failed", summarizeOAuthError(error));
         return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
             302,
@@ -72,7 +73,7 @@ export const GET: APIRoute = async ({ request }) => {
     try {
         claims = await verifyTelegramIdToken(idToken, env.TELEGRAM_CLIENT_ID);
     } catch (error) {
-        console.error("Telegram ID token verification failed:", error);
+        console.error("Telegram ID token verification failed", summarizeOAuthError(error));
         return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "invalid_id_token"),
             302,
@@ -106,13 +107,18 @@ export const POST: APIRoute = async ({ request }) => {
         return jsonResponse({ error: "Telegram auth not configured" }, 503);
     }
 
-    let data: TelegramAuthData;
+    let rawBody: unknown;
     try {
-        data = (await request.json()) as TelegramAuthData;
+        rawBody = await request.json();
     } catch {
         return jsonResponse({ error: "Invalid JSON" }, 400);
     }
 
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+        return jsonResponse({ error: "Invalid JSON body" }, 400);
+    }
+
+    const data = rawBody as TelegramAuthData;
     if (!data.id || !data.auth_date || !data.hash) {
         return jsonResponse({ error: "Missing required fields" }, 400);
     }

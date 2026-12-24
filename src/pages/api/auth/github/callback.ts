@@ -13,6 +13,7 @@ import {
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
+    summarizeOAuthError,
 } from "../../../../lib/oauth";
 import { jsonResponse } from "../../../../lib/utils";
 
@@ -57,7 +58,7 @@ export const GET: APIRoute = async ({ request }) => {
         const tokens = await github.validateAuthorizationCode(code);
         accessToken = tokens.accessToken();
     } catch (error) {
-        console.error("GitHub token exchange failed:", error);
+        console.error("GitHub token exchange failed", summarizeOAuthError(error));
         return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
             302,
@@ -69,10 +70,16 @@ export const GET: APIRoute = async ({ request }) => {
         const res = await fetch("https://api.github.com/user", {
             headers: { Authorization: `Bearer ${accessToken}`, "User-Agent": "bokushi-oauth" },
         });
-        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+        if (!res.ok) {
+            console.error("GitHub user fetch failed", { status: res.status });
+            return Response.redirect(
+                buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "github_api_failed"),
+                302,
+            );
+        }
         ghUser = (await res.json()) as GitHubUser;
     } catch (error) {
-        console.error("GitHub user fetch failed:", error);
+        console.error("GitHub user fetch failed", summarizeOAuthError(error));
         return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "github_api_failed"),
             302,
