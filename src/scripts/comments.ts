@@ -253,6 +253,7 @@ type CommentSort = "latest" | "oldest";
 let currentUser: AuthUser | null = null;
 let authProviders: AuthProviders = { ...DEFAULT_AUTH_PROVIDERS };
 let authFetchFailed = false;
+let authInitGeneration = 0;
 let activeAuthError: string | null = null;
 let activeTelegramForm: HTMLFormElement | null = null;
 let currentSort: CommentSort = "latest";
@@ -719,6 +720,65 @@ function renderAuthBanner(): string {
         </div>`;
 }
 
+function renderUserBar(redirect: string): string {
+    if (!currentUser) return "";
+    const avatarSources = getCommentAvatarSources({
+        author: currentUser.name,
+        avatarUrl: currentUser.avatar_url,
+        gravatarHash: null,
+        website: null,
+    });
+    const adminBadge =
+        currentUser.role === "admin"
+            ? ` <span class="comment-badge">${ct("adminBadge")}</span>`
+            : "";
+
+    const linkButtons: string[] = [];
+    if (authProviders.github && !currentUser.linkedProviders.includes("github")) {
+        linkButtons.push(
+            `<a href="/api/auth/github?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="github">${ct("linkGitHub")}</a>`,
+        );
+    }
+    if (authProviders.google && !currentUser.linkedProviders.includes("google")) {
+        linkButtons.push(
+            `<a href="/api/auth/google?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="google">${ct("linkGoogle")}</a>`,
+        );
+    }
+    if (authProviders.telegram && !currentUser.linkedProviders.includes("telegram")) {
+        if (authProviders.telegram === "oidc") {
+            linkButtons.push(
+                `<a href="/api/auth/telegram?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="telegram">${ct("linkTelegram")}</a>`,
+            );
+        } else {
+            linkButtons.push(
+                `<span class="telegram-link-slot"><button type="button" class="link-telegram-btn comment-inline-action" data-link-provider="telegram">${ct("linkTelegram")}</button></span>`,
+            );
+        }
+    }
+    if (authProviders.discord && !currentUser.linkedProviders.includes("discord")) {
+        linkButtons.push(
+            `<a href="/api/auth/discord?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="discord">${ct("linkDiscord")}</a>`,
+        );
+    }
+
+    const linkSection =
+        linkButtons.length > 0
+            ? `<span class="comment-inline-sep">·</span>${linkButtons.join('<span class="comment-inline-sep">·</span>')}`
+            : "";
+
+    return `
+        <div class="comment-user-bar">
+            <img src="${escapeHtml(avatarSources.src)}" alt="" class="comment-user-avatar" />
+            <div class="user-meta">
+                <span class="user-name">${escapeHtml(currentUser.name)}</span>
+                ${adminBadge}
+                <span class="comment-inline-sep">·</span>
+                <button type="button" class="logout-btn comment-inline-action comment-inline-action--danger">${ct("logout")}</button>
+                ${linkSection}
+            </div>
+        </div>`;
+}
+
 // Unified comment form: auth is integrated, not separate
 function renderCommentForm(parentId?: string, replyAuthor?: string): string {
     const prefix = replyAuthor ? `@${replyAuthor} ` : "";
@@ -735,75 +795,16 @@ function renderCommentForm(parentId?: string, replyAuthor?: string): string {
 
     // Logged-in: show user bar above textarea
     // Not logged in: show enabled OAuth login bar + anonymous identity fields
-    let userBar = "";
-    let loginBar = "";
-    let identityFields = "";
-
-    if (currentUser) {
-        const avatarSources = getCommentAvatarSources({
-            author: currentUser.name,
-            avatarUrl: currentUser.avatar_url,
-            gravatarHash: null,
-            website: null,
-        });
-        const adminBadge =
-            currentUser.role === "admin"
-                ? ` <span class="comment-badge">${ct("adminBadge")}</span>`
-                : "";
-
-        const linkButtons: string[] = [];
-        if (authProviders.github && !currentUser.linkedProviders.includes("github")) {
-            linkButtons.push(
-                `<a href="/api/auth/github?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="github">${ct("linkGitHub")}</a>`,
-            );
-        }
-        if (authProviders.google && !currentUser.linkedProviders.includes("google")) {
-            linkButtons.push(
-                `<a href="/api/auth/google?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="google">${ct("linkGoogle")}</a>`,
-            );
-        }
-        if (authProviders.telegram && !currentUser.linkedProviders.includes("telegram")) {
-            if (authProviders.telegram === "oidc") {
-                linkButtons.push(
-                    `<a href="/api/auth/telegram?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="telegram">${ct("linkTelegram")}</a>`,
-                );
-            } else {
-                linkButtons.push(
-                    `<span class="telegram-link-slot"><button type="button" class="link-telegram-btn comment-inline-action" data-link-provider="telegram">${ct("linkTelegram")}</button></span>`,
-                );
-            }
-        }
-        if (authProviders.discord && !currentUser.linkedProviders.includes("discord")) {
-            linkButtons.push(
-                `<a href="/api/auth/discord?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="discord">${ct("linkDiscord")}</a>`,
-            );
-        }
-
-        const linkSection =
-            linkButtons.length > 0
-                ? `<span class="comment-inline-sep">·</span>${linkButtons.join('<span class="comment-inline-sep">·</span>')}`
-                : "";
-
-        userBar = `
-            <div class="comment-user-bar">
-                <img src="${escapeHtml(avatarSources.src)}" alt="" class="comment-user-avatar" />
-                <div class="user-meta">
-                    <span class="user-name">${escapeHtml(currentUser.name)}</span>
-                    ${adminBadge}
-                    <span class="comment-inline-sep">·</span>
-                    <button type="button" class="logout-btn comment-inline-action comment-inline-action--danger">${ct("logout")}</button>
-                    ${linkSection}
-                </div>
-            </div>`;
-    } else {
-        loginBar = renderLoginBar(redirect);
-        identityFields = `
+    const userBar = currentUser ? renderUserBar(redirect) : "";
+    const loginBar = currentUser ? "" : renderLoginBar(redirect);
+    const identityFields = currentUser
+        ? ""
+        : `
             <div class="comment-form-fields">
                 <input type="text" name="author" placeholder="${ct("namePlaceholder")}" required maxlength="50" class="comment-input" />
                 <input type="email" name="email" placeholder="${ct("emailPlaceholder")}" maxlength="200" class="comment-input" />
                 <input type="url" name="website" placeholder="${ct("websitePlaceholder")}" maxlength="200" class="comment-input" />
             </div>`;
-    }
 
     return `
 		<form class="${formClass}" data-parent-id="${parentId || ""}">
@@ -1010,7 +1011,8 @@ function bindFormAuthEvents(form: HTMLFormElement) {
     // Bind user-bar avatar fallback if logged in
     if (currentUser) {
         const avatarImg = form.querySelector<HTMLImageElement>(".comment-user-avatar");
-        if (avatarImg) {
+        if (avatarImg && avatarImg.dataset.authBound !== "true") {
+            avatarImg.dataset.authBound = "true";
             const { fallbacks } = getCommentAvatarSources({
                 author: currentUser.name,
                 avatarUrl: currentUser.avatar_url,
@@ -1022,29 +1024,111 @@ function bindFormAuthEvents(form: HTMLFormElement) {
     }
 
     // Logout button (inside form user bar)
-    form.querySelector(".logout-btn")?.addEventListener("click", async () => {
-        const ok = await logout();
-        if (ok) {
-            currentUser = null;
-            window.location.reload();
-        }
-    });
+    const logoutBtn = form.querySelector<HTMLButtonElement>(".logout-btn");
+    if (logoutBtn && logoutBtn.dataset.authBound !== "true") {
+        logoutBtn.dataset.authBound = "true";
+        logoutBtn.addEventListener("click", async () => {
+            const ok = await logout();
+            if (ok) {
+                currentUser = null;
+                window.location.reload();
+            }
+        });
+    }
 
     // Link Telegram button (widget fallback mode, scoped to this form's slot)
-    form.querySelector(".link-telegram-btn")?.addEventListener("click", () => {
-        const slot = form.querySelector<HTMLElement>(".telegram-link-slot");
-        if (slot) {
-            mountTelegramWidget(slot, form);
-        }
-    });
+    const linkTelegramBtn = form.querySelector<HTMLButtonElement>(".link-telegram-btn");
+    if (linkTelegramBtn && linkTelegramBtn.dataset.authBound !== "true") {
+        linkTelegramBtn.dataset.authBound = "true";
+        linkTelegramBtn.addEventListener("click", () => {
+            const slot = form.querySelector<HTMLElement>(".telegram-link-slot");
+            if (slot) {
+                mountTelegramWidget(slot, form);
+            }
+        });
+    }
 
     // Telegram login button (widget fallback mode, scoped to this form's slot)
-    form.querySelector(".telegram-login-btn")?.addEventListener("click", () => {
-        const slot = form.querySelector<HTMLElement>(".telegram-login-slot");
-        if (slot) {
-            mountTelegramWidget(slot, form);
+    const loginTelegramBtn = form.querySelector<HTMLButtonElement>(".telegram-login-btn");
+    if (loginTelegramBtn && loginTelegramBtn.dataset.authBound !== "true") {
+        loginTelegramBtn.dataset.authBound = "true";
+        loginTelegramBtn.addEventListener("click", () => {
+            const slot = form.querySelector<HTMLElement>(".telegram-login-slot");
+            if (slot) {
+                mountTelegramWidget(slot, form);
+            }
+        });
+    }
+}
+
+function updateFormsAfterAuthRetry(container: HTMLElement): void {
+    const redirect = encodeURIComponent(window.location.pathname);
+
+    if (currentUser) {
+        const userBarHtml = renderUserBar(redirect);
+        for (const form of container.querySelectorAll<HTMLFormElement>(".comment-form")) {
+            form.querySelector(".comment-login-bar")?.remove();
+            form.querySelector(".comment-form-fields")?.remove();
+            form.querySelector(".comment-user-bar")?.remove();
+            form.insertAdjacentHTML("afterbegin", userBarHtml);
+            bindFormAuthEvents(form);
         }
-    });
+        return;
+    }
+
+    const nextLoginBarHtml = renderLoginBar(redirect);
+    for (const form of container.querySelectorAll<HTMLFormElement>(".comment-form")) {
+        const existingBar = form.querySelector(".comment-login-bar");
+        if (existingBar) {
+            if (nextLoginBarHtml) {
+                existingBar.outerHTML = nextLoginBarHtml;
+            } else {
+                existingBar.remove();
+            }
+        } else if (nextLoginBarHtml) {
+            form.insertAdjacentHTML("afterbegin", nextLoginBarHtml);
+        }
+        bindFormAuthEvents(form);
+    }
+}
+
+function openReplyFormForCard(
+    container: HTMLElement,
+    slug: string,
+    card: Element,
+    parentId: string,
+    replyTo: string,
+    replyAuthor: string,
+    initialContent?: string,
+): HTMLFormElement {
+    for (const f of container.querySelectorAll(
+        ".comment-form[data-parent-id]:not([data-parent-id=''])",
+    )) {
+        f.remove();
+    }
+
+    const formHtml = renderCommentForm(parentId, replyAuthor);
+    const thread = card.closest(".comment-thread");
+    const insertTarget = thread || card;
+    insertTarget.insertAdjacentHTML("afterend", formHtml);
+
+    const newForm = insertTarget.nextElementSibling as HTMLFormElement;
+    if (newForm) {
+        newForm.dataset.replyAuthor = replyAuthor;
+        if (replyTo && replyTo !== parentId) {
+            newForm.dataset.replyTo = replyTo;
+        }
+        const textarea = newForm.querySelector<HTMLTextAreaElement>("textarea");
+        if (textarea && initialContent !== undefined) {
+            textarea.value = initialContent;
+        }
+        newForm.querySelector(".cancel-reply-btn")?.addEventListener("click", () => {
+            newForm.remove();
+        });
+        bindFormSubmit(newForm, slug, container);
+        bindFormAuthEvents(newForm);
+    }
+    return newForm;
 }
 
 function bindEditEvents(container: HTMLElement) {
@@ -1327,68 +1411,100 @@ function bindEvents(container: HTMLElement, slug: string) {
             const retryAuthBtn = target.closest<HTMLButtonElement>(".retry-auth-btn");
             if (retryAuthBtn) {
                 e.preventDefault();
-                retryAuthBtn.disabled = true;
-                retryAuthBtn.textContent = ct("retryingAuth");
-
-                const mainForm = container.querySelector<HTMLFormElement>(
-                    ".comment-form[data-parent-id='']",
-                );
-                const draft = mainForm
-                    ? {
-                          author:
-                              mainForm.querySelector<HTMLInputElement>("input[name='author']")
-                                  ?.value ?? "",
-                          email:
-                              mainForm.querySelector<HTMLInputElement>("input[name='email']")
-                                  ?.value ?? "",
-                          website:
-                              mainForm.querySelector<HTMLInputElement>("input[name='website']")
-                                  ?.value ?? "",
-                          content:
-                              mainForm.querySelector<HTMLTextAreaElement>(
-                                  "textarea[name='content']",
-                              )?.value ?? "",
-                      }
-                    : null;
+                const generation = authInitGeneration;
+                for (const btn of container.querySelectorAll<HTMLButtonElement>(
+                    ".retry-auth-btn",
+                )) {
+                    btn.disabled = true;
+                    btn.textContent = ct("retryingAuth");
+                }
 
                 const authState = await fetchAuthState();
+                if (generation !== authInitGeneration || !container.isConnected) return;
+
                 currentUser = authState.user;
                 authProviders = authState.providers;
                 authFetchFailed = authState.failed;
 
                 if (authState.failed) {
-                    retryAuthBtn.disabled = false;
-                    retryAuthBtn.textContent = ct("retryAuth");
+                    for (const btn of container.querySelectorAll<HTMLButtonElement>(
+                        ".retry-auth-btn",
+                    )) {
+                        btn.disabled = false;
+                        btn.textContent = ct("retryAuth");
+                    }
                     return;
                 }
 
-                await loadComments(container, slug);
+                // Update login/user bars in place first so drafts & open reply forms are never lost
+                updateFormsAfterAuthRetry(container);
 
-                if (draft) {
-                    const nextMainForm = container.querySelector<HTMLFormElement>(
-                        ".comment-form[data-parent-id='']",
+                if (!currentUser) {
+                    return;
+                }
+
+                bindEditEvents(container);
+                if (currentUser.role === "admin") {
+                    bindModerationEvents(container, slug);
+                }
+
+                // Refresh comment actions (edit/moderation buttons) safely without destroying drafts
+                const mainDraft =
+                    container.querySelector<HTMLTextAreaElement>(
+                        ".comment-form[data-parent-id=''] textarea[name='content']",
+                    )?.value ?? "";
+                const openReplyForm = container.querySelector<HTMLFormElement>(
+                    ".comment-form[data-parent-id]:not([data-parent-id=''])",
+                );
+                const replySnapshot = openReplyForm
+                    ? {
+                          parentId: openReplyForm.dataset.parentId ?? "",
+                          replyTo: openReplyForm.dataset.replyTo ?? "",
+                          replyAuthor: openReplyForm.dataset.replyAuthor ?? "",
+                          content:
+                              openReplyForm.querySelector<HTMLTextAreaElement>(
+                                  "textarea[name='content']",
+                              )?.value ?? "",
+                      }
+                    : null;
+
+                try {
+                    const res = await fetch(
+                        `/api/comments?slug=${encodeURIComponent(slug)}&sort=${encodeURIComponent(currentSort)}`,
                     );
-                    if (nextMainForm) {
-                        const contentEl = nextMainForm.querySelector<HTMLTextAreaElement>(
-                            "textarea[name='content']",
+                    if (!res.ok) return;
+                    const data = (await res.json()) as CommentsResponse;
+                    if (generation !== authInitGeneration || !container.isConnected) return;
+
+                    container.innerHTML = renderCommentList(data);
+                    bindAvatarFallbacks(container);
+                    bindCommentImageFallbacks(container);
+                    bindEvents(container, slug);
+
+                    const nextMainTextarea = container.querySelector<HTMLTextAreaElement>(
+                        ".comment-form[data-parent-id=''] textarea[name='content']",
+                    );
+                    if (nextMainTextarea && mainDraft) {
+                        nextMainTextarea.value = mainDraft;
+                    }
+                    if (replySnapshot?.parentId) {
+                        const targetCard = container.querySelector(
+                            `[data-comment-id="${replySnapshot.replyTo || replySnapshot.parentId}"]`,
                         );
-                        if (contentEl && draft.content) contentEl.value = draft.content;
-                        if (!currentUser) {
-                            const authorEl =
-                                nextMainForm.querySelector<HTMLInputElement>(
-                                    "input[name='author']",
-                                );
-                            const emailEl =
-                                nextMainForm.querySelector<HTMLInputElement>("input[name='email']");
-                            const websiteEl =
-                                nextMainForm.querySelector<HTMLInputElement>(
-                                    "input[name='website']",
-                                );
-                            if (authorEl && draft.author) authorEl.value = draft.author;
-                            if (emailEl && draft.email) emailEl.value = draft.email;
-                            if (websiteEl && draft.website) websiteEl.value = draft.website;
+                        if (targetCard) {
+                            openReplyFormForCard(
+                                container,
+                                slug,
+                                targetCard,
+                                replySnapshot.parentId,
+                                replySnapshot.replyTo,
+                                replySnapshot.replyAuthor,
+                                replySnapshot.content,
+                            );
                         }
                     }
+                } catch {
+                    // Keep the in-place upgraded forms and typed drafts intact on transient refresh failure
                 }
                 return;
             }
@@ -1411,33 +1527,17 @@ function bindEvents(container: HTMLElement, slug: string) {
             const replyTo = replyBtn.dataset.replyTo ?? "";
             const replyAuthor = replyBtn.dataset.replyAuthor ?? "";
 
-            for (const f of container.querySelectorAll(
-                ".comment-form[data-parent-id]:not([data-parent-id=''])",
-            )) {
-                f.remove();
-            }
-
             const card = replyBtn.closest(".comment-card");
             if (!card) return;
-            const formHtml = renderCommentForm(parentId, replyAuthor);
-
-            const thread = card.closest(".comment-thread");
-            const insertTarget = thread || card;
-            insertTarget.insertAdjacentHTML("afterend", formHtml);
-
-            // Store the actual reply target (may differ from parent_id for nested replies)
-            const newFormEl = insertTarget.nextElementSibling as HTMLFormElement;
-            if (newFormEl && replyTo !== parentId) {
-                newFormEl.dataset.replyTo = replyTo;
-            }
-
-            const newForm = insertTarget.nextElementSibling as HTMLFormElement;
+            const newForm = openReplyFormForCard(
+                container,
+                slug,
+                card,
+                parentId,
+                replyTo,
+                replyAuthor,
+            );
             newForm?.querySelector("textarea")?.focus();
-            newForm?.querySelector(".cancel-reply-btn")?.addEventListener("click", () => {
-                newForm.remove();
-            });
-            bindFormSubmit(newForm, slug, container);
-            bindFormAuthEvents(newForm);
         });
     }
 
@@ -1559,24 +1659,26 @@ function bindCommentHashNavigation(): void {
     window.addEventListener("hashchange", revealLinkedComment);
 }
 
-async function loadComments(container: HTMLElement, slug: string) {
+async function loadComments(container: HTMLElement, slug: string, generation = authInitGeneration) {
     container.innerHTML = renderLoadingSkeleton();
 
     try {
         const data = await fetchComments(slug, currentSort);
+        if (generation !== authInitGeneration || !container.isConnected) return;
         container.innerHTML = renderCommentList(data);
         bindAvatarFallbacks(container);
         bindCommentImageFallbacks(container);
         bindEvents(container, slug);
         requestAnimationFrame(revealLinkedComment);
     } catch {
+        if (generation !== authInitGeneration || !container.isConnected) return;
         container.innerHTML =
             '<div style="text-align:center;padding:var(--space-4)">' +
             `<p style="font-size:var(--font-size-sm);color:var(--color-danger);margin:0 0 var(--space-3)">${ct("loadFailed")}</p>` +
             `<button type="button" class="comment-retry-btn" style="font-size:var(--font-size-sm);padding:var(--space-2) var(--space-4);border:1px solid var(--color-border-soft);border-radius:var(--radius-md);background:var(--color-bg-surface);color:var(--color-text-secondary);cursor:pointer">${ct("reload")}</button>` +
             "</div>";
         container.querySelector(".comment-retry-btn")?.addEventListener("click", () => {
-            loadComments(container, slug);
+            loadComments(container, slug, generation);
         });
     }
 }
@@ -1587,6 +1689,8 @@ async function initCommentSection() {
 
     const slug = container.dataset.commentSlug;
     if (!slug) return;
+
+    const generation = ++authInitGeneration;
 
     // Reset transient auth state across Astro view transitions; keep URL error only if present
     const pageUrl = new URL(window.location.href);
@@ -1603,11 +1707,13 @@ async function initCommentSection() {
     // Fetch auth state and enabled providers before rendering (auth is integrated into the form)
     authFetchFailed = false;
     const authState = await fetchAuthState();
+    if (generation !== authInitGeneration || !container.isConnected) return;
+
     currentUser = authState.user;
     authProviders = authState.providers;
     authFetchFailed = authState.failed;
     bindCommentHashNavigation();
-    loadComments(container, slug);
+    loadComments(container, slug, generation);
 }
 
 export { initCommentSection };

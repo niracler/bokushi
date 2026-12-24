@@ -63,6 +63,8 @@ test("GitHub OAuth does not log the failed database result object", async () => 
     const loggedErrors = [];
     const sensitiveValue = "private database diagnostic";
 
+    const browserNonce = "a".repeat(43);
+
     Object.assign(testEnv, {
         ADMIN_GITHUB_ID: "999",
         COMMENTS_DB: databaseWithFailedOAuthInsert(sensitiveValue),
@@ -71,7 +73,7 @@ test("GitHub OAuth does not log the failed database result object", async () => 
         SESSIONS: {
             async delete() {},
             async get() {
-                return "/";
+                return JSON.stringify({ redirectUrl: "/", mode: "login", browserNonce });
             },
         },
     });
@@ -102,7 +104,7 @@ test("GitHub OAuth does not log the failed database result object", async () => 
         const response = await githubCallback({
             request: new Request(
                 "https://example.com/api/auth/github/callback?code=code&state=state",
-                { headers: { Cookie: "oauth_state=state" } },
+                { headers: { Cookie: `oauth_nonce=${browserNonce}` } },
             ),
         });
 

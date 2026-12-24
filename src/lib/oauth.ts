@@ -21,7 +21,8 @@ const PROVIDER_LABELS: Record<OAuthProvider, string> = {
 };
 
 const OAUTH_STATE_TTL = 60 * 10; // 10 minutes
-const OAUTH_STATE_COOKIE_NAME = "oauth_state";
+const OAUTH_NONCE_COOKIE_NAME = "oauth_nonce";
+const OAUTH_NONCE_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
 export const DEFAULT_TELEGRAM_BOT_USERNAME = "tomoko_aibot";
 
 interface KVStore {
@@ -56,6 +57,7 @@ export interface OAuthStatePayload {
     mode: "login" | "link";
     linkUserId?: string;
     codeVerifier?: string;
+    browserNonce?: string;
 }
 
 export interface OAuthProfile {
@@ -171,14 +173,19 @@ export function getAvailableProviders(runtimeEnv: Partial<Env> | undefined): Aut
     };
 }
 
-/** Create an HttpOnly browser-binding cookie for OAuth state CSRF protection. */
-export function createOAuthStateCookie(state: string): string {
-    return `${OAUTH_STATE_COOKIE_NAME}=${state}; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=${OAUTH_STATE_TTL}`;
+function generateBrowserNonce(): string {
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    let binary = "";
+    for (const byte of bytes) {
+        binary += String.fromCharCode(byte);
+    }
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
-/** Clear the browser-binding OAuth state cookie after callback completion. */
-export function clearOAuthStateCookie(): string {
-    return `${OAUTH_STATE_COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=0`;
+/** Create an HttpOnly browser-binding cookie shared across concurrent OAuth tabs. */
+export function createOAuthNonceCookie(nonce: string): string {
+    return `${OAUTH_NONCE_COOKIE_NAME}=${nonce}; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=${OAUTH_STATE_TTL}`;
 }
 
 /** Build a 302 redirect response with one or more distinct Set-Cookie headers. */
@@ -190,7 +197,10 @@ export function redirectWithCookies(location: string, cookies: readonly string[]
     return new Response(null, { status: 302, headers });
 }
 
-/** Store OAuth state in KV and build its browser-binding cookie. In link mode, binds current user. */
+/**
+ * Store OAuth state in KV bound to a per-browser oauth_nonce cookie.
+ * Reuses a valid existing oauth_nonce cookie so concurrent tabs in the same browser both succeed.
+ */
 export async function startOAuthState(params: {
     db: D1Store;
     kv: KVStore;
@@ -198,7 +208,7 @@ export async function startOAuthState(params: {
     state: string;
     codeVerifier?: string;
 }): Promise<
-    | { ok: true; payload: OAuthStatePayload; stateCookie: string }
+    | { ok: true; payload: OAuthStatePayload; nonceCookie: string }
     | { ok: false; redirectTo: string }
 > {
     const url = new URL(params.request.url);
@@ -217,9 +227,16 @@ export async function startOAuthState(params: {
         linkUserId = currentUser.id;
     }
 
+    const existingNonce = parseCookie(params.request, OAUTH_NONCE_COOKIE_NAME);
+    const browserNonce =
+        existingNonce && OAUTH_NONCE_PATTERN.test(existingNonce)
+            ? existingNonce
+            : generateBrowserNonce();
+
     const payload: OAuthStatePayload = {
         redirectUrl,
         mode,
+        browserNonce,
         ...(linkUserId ? { linkUserId } : {}),
         ...(params.codeVerifier ? { codeVerifier: params.codeVerifier } : {}),
     };
@@ -228,45 +245,50 @@ export async function startOAuthState(params: {
         expirationTtl: OAUTH_STATE_TTL,
     });
 
-    return { ok: true, payload, stateCookie: createOAuthStateCookie(params.state) };
+    return { ok: true, payload, nonceCookie: createOAuthNonceCookie(browserNonce) };
 }
 
 /**
- * Verify browser-bound oauth_state cookie (constant-time) before consuming and deleting KV state.
- * Prevents login CSRF and stops unauthenticated attackers from burning another browser's KV state.
+ * Verify per-browser oauth_nonce cookie against KV state (constant-time) before deleting KV state.
+ * Prevents login CSRF and stops unauthenticated attackers from burning another browser's KV state,
+ * while allowing concurrent OAuth tabs in the same browser to complete in any order.
  */
 export async function consumeOAuthState(
     kv: KVStore,
     request: Request,
     state: string,
 ): Promise<OAuthStatePayload | null> {
-    const stateCookie = parseCookie(request, OAUTH_STATE_COOKIE_NAME);
-    if (!stateCookie || !timingSafeEqual(stateCookie, state)) {
+    const cookieNonce = parseCookie(request, OAUTH_NONCE_COOKIE_NAME);
+    if (!cookieNonce || !OAUTH_NONCE_PATTERN.test(cookieNonce)) {
         return null;
     }
 
     const raw = await kv.get(`oauth_state:${state}`);
-    if (raw === null) return null;
-    await kv.delete(`oauth_state:${state}`);
+    if (!raw?.startsWith("{")) return null;
 
-    if (raw.startsWith("{")) {
-        try {
-            const parsed = JSON.parse(raw) as Partial<OAuthStatePayload>;
-            return {
-                redirectUrl: sanitizeRedirectUrl(parsed.redirectUrl),
-                mode: parsed.mode === "link" ? "link" : "login",
-                linkUserId: typeof parsed.linkUserId === "string" ? parsed.linkUserId : undefined,
-                codeVerifier:
-                    typeof parsed.codeVerifier === "string" ? parsed.codeVerifier : undefined,
-            };
-        } catch {
-            return null;
-        }
+    let parsed: Partial<OAuthStatePayload>;
+    try {
+        parsed = JSON.parse(raw) as Partial<OAuthStatePayload>;
+    } catch {
+        return null;
     }
 
+    if (
+        typeof parsed.browserNonce !== "string" ||
+        !OAUTH_NONCE_PATTERN.test(parsed.browserNonce) ||
+        !timingSafeEqual(cookieNonce, parsed.browserNonce)
+    ) {
+        return null;
+    }
+
+    await kv.delete(`oauth_state:${state}`);
+
     return {
-        redirectUrl: sanitizeRedirectUrl(raw),
-        mode: "login",
+        redirectUrl: sanitizeRedirectUrl(parsed.redirectUrl),
+        mode: parsed.mode === "link" ? "link" : "login",
+        browserNonce: parsed.browserNonce,
+        linkUserId: typeof parsed.linkUserId === "string" ? parsed.linkUserId : undefined,
+        codeVerifier: typeof parsed.codeVerifier === "string" ? parsed.codeVerifier : undefined,
     };
 }
 
@@ -284,10 +306,7 @@ export async function handleOAuthErrorCallback(
     const redirectUrl = stateData?.redirectUrl ?? "/";
     const errorCode = providerError === "access_denied" ? "auth_cancelled" : "oauth_denied";
 
-    return redirectWithCookies(
-        buildAuthErrorRedirect(url.origin, redirectUrl, errorCode),
-        stateData ? [clearOAuthStateCookie()] : [],
-    );
+    return Response.redirect(buildAuthErrorRedirect(url.origin, redirectUrl, errorCode), 302);
 }
 
 /** Build a Discord CDN avatar URL (supporting animated, static, and default avatars). */
@@ -496,38 +515,35 @@ export async function completeOAuthCallback(params: {
     profile: OAuthProfile;
 }): Promise<Response> {
     const { db, kv, request, origin, stateData, profile } = params;
-    const clearStateCookie = clearOAuthStateCookie();
 
     if (stateData.mode === "link") {
         const currentUser = await getSessionUser(db, kv, request);
         if (!currentUser || !stateData.linkUserId || currentUser.id !== stateData.linkUserId) {
-            return redirectWithCookies(
+            return Response.redirect(
                 buildAuthErrorRedirect(origin, stateData.redirectUrl, "link_session_mismatch"),
-                [clearStateCookie],
+                302,
             );
         }
 
         const linked = await linkOAuthAccount(db, currentUser.id, profile);
         if (!linked.ok) {
-            return redirectWithCookies(
+            return Response.redirect(
                 buildAuthErrorRedirect(origin, stateData.redirectUrl, linked.errorCode),
-                [clearStateCookie],
+                302,
             );
         }
 
-        return redirectWithCookies(new URL(stateData.redirectUrl, origin).toString(), [
-            clearStateCookie,
-        ]);
+        return Response.redirect(new URL(stateData.redirectUrl, origin).toString(), 302);
     }
 
     const upserted = await upsertOAuthUser(db, profile);
     if (!upserted.ok) {
-        return redirectWithCookies(
+        return Response.redirect(
             buildAuthErrorRedirect(origin, stateData.redirectUrl, upserted.errorCode),
-            [clearStateCookie],
+            302,
         );
     }
 
     const setCookie = await createSession(kv, upserted.userId);
-    return redirectWithCookies(stateData.redirectUrl, [clearStateCookie, setCookie]);
+    return redirectWithCookies(stateData.redirectUrl, [setCookie]);
 }

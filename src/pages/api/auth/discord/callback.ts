@@ -10,11 +10,9 @@ import type { APIRoute } from "astro";
 import {
     buildAuthErrorRedirect,
     buildDiscordAvatarUrl,
-    clearOAuthStateCookie,
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
-    redirectWithCookies,
     summarizeOAuthError,
 } from "../../../../lib/oauth";
 import { jsonResponse } from "../../../../lib/utils";
@@ -49,11 +47,7 @@ export const GET: APIRoute = async ({ request }) => {
 
     const stateData = await consumeOAuthState(env.SESSIONS, request, state);
     if (!stateData?.codeVerifier) {
-        return jsonResponse(
-            { error: "Invalid or expired state" },
-            400,
-            stateData ? { "Set-Cookie": clearOAuthStateCookie() } : {},
-        );
+        return jsonResponse({ error: "Invalid or expired state" }, 400);
     }
 
     const discord = new Discord(
@@ -68,9 +62,9 @@ export const GET: APIRoute = async ({ request }) => {
         accessToken = tokens.accessToken();
     } catch (error) {
         console.error("Discord token exchange failed", summarizeOAuthError(error));
-        return redirectWithCookies(
+        return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
-            [clearOAuthStateCookie()],
+            302,
         );
     }
 
@@ -84,24 +78,24 @@ export const GET: APIRoute = async ({ request }) => {
         });
         if (!res.ok) {
             console.error("Discord user fetch failed", { status: res.status });
-            return redirectWithCookies(
+            return Response.redirect(
                 buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
-                [clearOAuthStateCookie()],
+                302,
             );
         }
         discordUser = (await res.json()) as DiscordUser;
         if (!discordUser.id || !discordUser.username) {
             console.error("Discord user response missing required fields");
-            return redirectWithCookies(
+            return Response.redirect(
                 buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
-                [clearOAuthStateCookie()],
+                302,
             );
         }
     } catch (error) {
         console.error("Discord user fetch failed", summarizeOAuthError(error));
-        return redirectWithCookies(
+        return Response.redirect(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
-            [clearOAuthStateCookie()],
+            302,
         );
     }
 

@@ -259,10 +259,10 @@ function cookiePairFromSetCookie(setCookie) {
 
 function stateCookiePair(response) {
     const raw = response.headers.get("Set-Cookie");
-    assert.ok(raw, "Expected Set-Cookie header for oauth_state");
+    assert.ok(raw, "Expected Set-Cookie header for oauth_nonce");
     assert.match(
         raw,
-        /^oauth_state=[^;]+; HttpOnly; Secure; SameSite=Lax; Path=\/api\/auth; Max-Age=600$/,
+        /^oauth_nonce=[A-Za-z0-9_-]{32,128}; HttpOnly; Secure; SameSite=Lax; Path=\/api\/auth; Max-Age=600$/,
     );
     return cookiePairFromSetCookie(raw);
 }
@@ -489,10 +489,6 @@ test("Telegram OIDC start + callback flow signs user in with PKCE S256", async (
         assert.equal(cbRes.status, 302);
         assert.equal(cbRes.headers.get("Location"), "/posts/hello");
         const setCookies = cbRes.headers.getSetCookie();
-        assert.ok(
-            setCookies.some((c) => c.startsWith("oauth_state=;") && c.includes("Max-Age=0")),
-            "Expected oauth_state clearing cookie",
-        );
         assert.ok(
             setCookies.some((c) => c.startsWith("session=")),
             "Expected session cookie",
@@ -789,7 +785,7 @@ test("Discord OAuth builds CDN avatar URLs, handles login + cancel, and backfill
             "https://cdn.discordapp.com/avatars/99887766/abc123.png?size=128",
         );
 
-        // User cancels Discord OAuth -> clean auth_cancelled redirect + clears state cookie
+        // User cancels Discord OAuth -> clean auth_cancelled redirect
         const cancelStart = await startDiscord({
             request: new Request("https://example.com/api/auth/discord?redirect=/blog/test"),
         });
@@ -806,7 +802,6 @@ test("Discord OAuth builds CDN avatar URLs, handles login + cancel, and backfill
             cancelCb.headers.get("Location"),
             "https://example.com/blog/test?auth_error=auth_cancelled",
         );
-        assert.match(cancelCb.headers.get("Set-Cookie") ?? "", /oauth_state=;.*Max-Age=0/);
     } finally {
         globalThis.fetch = originalFetch;
     }
@@ -1257,9 +1252,15 @@ test("OAuth callback error logging omits raw upstream payloads and state secrets
         GOOGLE_CLIENT_SECRET: "g-secret",
         SESSIONS: kv,
     });
+    const browserNonce = "n".repeat(43);
     await kv.put(
         `oauth_state:${sensitiveState}`,
-        JSON.stringify({ redirectUrl: "/posts/a", mode: "login", codeVerifier: "verifier-1" }),
+        JSON.stringify({
+            redirectUrl: "/posts/a",
+            mode: "login",
+            browserNonce,
+            codeVerifier: "verifier-1",
+        }),
     );
 
     const originalFetch = globalThis.fetch;
@@ -1285,7 +1286,7 @@ test("OAuth callback error logging omits raw upstream payloads and state secrets
         const res = await googleCallback({
             request: new Request(
                 `https://example.com/api/auth/google/callback?code=bad&state=${sensitiveState}`,
-                { headers: { Cookie: `oauth_state=${sensitiveState}` } },
+                { headers: { Cookie: `oauth_nonce=${browserNonce}` } },
             ),
         });
         assert.equal(res.status, 302);
@@ -1304,46 +1305,76 @@ test("OAuth callback error logging omits raw upstream payloads and state secrets
     }
 });
 
-test("OAuth callback rejects missing or mismatched oauth_state cookie without consuming KV state", async () => {
+test("OAuth nonce cookie supports concurrent tabs in one browser and blocks cross-browser CSRF", async () => {
     const kv = createMemoryKv();
     const db = createMemoryAuthDb();
     resetEnv({
         COMMENTS_DB: db,
+        DISCORD_CLIENT_ID: "d-id",
+        DISCORD_CLIENT_SECRET: "d-secret",
         GOOGLE_CLIENT_ID: "g-id",
         GOOGLE_CLIENT_SECRET: "g-secret",
         SESSIONS: kv,
     });
 
-    const startRes = await startGoogle({
-        request: new Request("https://example.com/api/auth/google?redirect=/posts/csrf"),
+    // Tab A starts Google OAuth (mints oauth_nonce)
+    const tabAStart = await startGoogle({
+        request: new Request("https://example.com/api/auth/google?redirect=/posts/tab-a"),
     });
-    const stateCookie = stateCookiePair(startRes);
-    const state = new URL(startRes.headers.get("Location")).searchParams.get("state");
-    assert.ok(await kv.get(`oauth_state:${state}`));
+    const nonceCookie = stateCookiePair(tabAStart);
+    const stateA = new URL(tabAStart.headers.get("Location")).searchParams.get("state");
 
-    // Missing oauth_state cookie -> 400 and KV entry stays intact
+    // Tab B in the SAME browser starts Discord OAuth (reuses existing oauth_nonce)
+    const tabBStart = await startDiscord({
+        request: new Request("https://example.com/api/auth/discord?redirect=/posts/tab-b", {
+            headers: { Cookie: nonceCookie },
+        }),
+    });
+    assert.equal(stateCookiePair(tabBStart), nonceCookie);
+    const stateB = new URL(tabBStart.headers.get("Location")).searchParams.get("state");
+
+    assert.ok(await kv.get(`oauth_state:${stateA}`));
+    assert.ok(await kv.get(`oauth_state:${stateB}`));
+
+    // Different browser without oauth_nonce cookie -> 400 and KV state untouched
     const missingCookieRes = await googleCallback({
         request: new Request(
-            `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(state)}`,
+            `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(stateA)}`,
         ),
     });
     assert.equal(missingCookieRes.status, 400);
-    assert.ok(await kv.get(`oauth_state:${state}`), "Missing cookie must not consume KV state");
+    assert.ok(await kv.get(`oauth_state:${stateA}`), "Missing nonce must not consume KV state");
 
-    // Mismatched oauth_state cookie -> 400 and KV entry stays intact
-    const wrongCookieRes = await googleCallback({
+    // Different browser with wrong oauth_nonce cookie -> 400 and KV state untouched
+    const wrongNonce = "x".repeat(43);
+    const wrongCookieRes = await discordCallback({
         request: new Request(
-            `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(state)}`,
-            { headers: { Cookie: "oauth_state=different-browser-state" } },
+            `https://example.com/api/auth/discord/callback?code=d-code&state=${encodeURIComponent(stateB)}`,
+            { headers: { Cookie: `oauth_nonce=${wrongNonce}` } },
         ),
     });
     assert.equal(wrongCookieRes.status, 400);
-    assert.ok(await kv.get(`oauth_state:${state}`), "Mismatched cookie must not consume KV state");
+    assert.ok(await kv.get(`oauth_state:${stateB}`), "Mismatched nonce must not consume KV state");
 
-    // Valid matching cookie succeeds and consumes KV state + emits both Set-Cookie headers
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input) => {
         const url = input instanceof Request ? input.url : String(input);
+        if (url === "https://discord.com/api/oauth2/token") {
+            return Response.json({
+                access_token: "d-token",
+                token_type: "Bearer",
+                expires_in: 3600,
+            });
+        }
+        if (url === "https://discord.com/api/users/@me") {
+            return Response.json({
+                id: "7001",
+                username: "tab_b_user",
+                discriminator: "0",
+                email: "tabb@example.com",
+                verified: true,
+            });
+        }
         if (url === "https://oauth2.googleapis.com/token") {
             return Response.json({
                 access_token: "g-token",
@@ -1353,9 +1384,9 @@ test("OAuth callback rejects missing or mismatched oauth_state cookie without co
         }
         if (url === "https://openidconnect.googleapis.com/v1/userinfo") {
             return Response.json({
-                sub: "csrf-sub-1",
-                name: "Safe User",
-                email: "safe@example.com",
+                sub: "tab-a-sub",
+                name: "Tab A User",
+                email: "taba@example.com",
                 email_verified: true,
             });
         }
@@ -1363,19 +1394,30 @@ test("OAuth callback rejects missing or mismatched oauth_state cookie without co
     };
 
     try {
-        const validRes = await googleCallback({
+        // Complete Tab B FIRST (out-of-order!) — must succeed and leave Tab A's state intact
+        const tabBRes = await discordCallback({
             request: new Request(
-                `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(state)}`,
-                { headers: { Cookie: stateCookie } },
+                `https://example.com/api/auth/discord/callback?code=d-code&state=${encodeURIComponent(stateB)}`,
+                { headers: { Cookie: nonceCookie } },
             ),
         });
-        assert.equal(validRes.status, 302);
-        assert.equal(validRes.headers.get("Location"), "/posts/csrf");
-        assert.equal(await kv.get(`oauth_state:${state}`), null);
-        const setCookies = validRes.headers.getSetCookie();
-        assert.equal(setCookies.length, 2);
-        assert.ok(setCookies.some((c) => c.startsWith("oauth_state=;") && c.includes("Max-Age=0")));
-        assert.ok(setCookies.some((c) => c.startsWith("session=")));
+        assert.equal(tabBRes.status, 302);
+        assert.equal(tabBRes.headers.get("Location"), "/posts/tab-b");
+        assert.equal(await kv.get(`oauth_state:${stateB}`), null);
+        assert.ok(await kv.get(`oauth_state:${stateA}`), "Tab B must not disrupt Tab A state");
+        assert.match(tabBRes.headers.get("Set-Cookie") ?? "", /^session=/);
+
+        // Now complete Tab A SECOND — must also succeed with the same browser oauth_nonce!
+        const tabARes = await googleCallback({
+            request: new Request(
+                `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(stateA)}`,
+                { headers: { Cookie: nonceCookie } },
+            ),
+        });
+        assert.equal(tabARes.status, 302);
+        assert.equal(tabARes.headers.get("Location"), "/posts/tab-a");
+        assert.equal(await kv.get(`oauth_state:${stateA}`), null);
+        assert.match(tabARes.headers.get("Set-Cookie") ?? "", /^session=/);
     } finally {
         globalThis.fetch = originalFetch;
     }

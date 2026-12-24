@@ -40,5 +40,5 @@ export const GET: APIRoute = async ({ request }) => {
 
     const authUrl = discord.createAuthorizationURL(state, codeVerifier, ["identify", "email"]);
 
-    return redirectWithCookies(authUrl.toString(), [started.stateCookie]);
+    return redirectWithCookies(authUrl.toString(), [started.nonceCookie]);
 };

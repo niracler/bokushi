@@ -38,5 +38,5 @@ export const GET: APIRoute = async ({ request }) => {
 
     const authUrl = github.createAuthorizationURL(state, ["read:user"]);
 
-    return redirectWithCookies(authUrl.toString(), [started.stateCookie]);
+    return redirectWithCookies(authUrl.toString(), [started.nonceCookie]);
 };

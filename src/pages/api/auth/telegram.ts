@@ -46,5 +46,5 @@ export const GET: APIRoute = async ({ request }) => {
         codeVerifier,
     });
 
-    return redirectWithCookies(authUrl.toString(), [started.stateCookie]);
+    return redirectWithCookies(authUrl.toString(), [started.nonceCookie]);
 };

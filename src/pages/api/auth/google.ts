@@ -44,5 +44,5 @@ export const GET: APIRoute = async ({ request }) => {
         "email",
     ]);
 
-    return redirectWithCookies(authUrl.toString(), [started.stateCookie]);
+    return redirectWithCookies(authUrl.toString(), [started.nonceCookie]);
 };
