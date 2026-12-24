@@ -1449,25 +1449,6 @@ function bindEvents(container: HTMLElement, slug: string) {
                 }
 
                 // Refresh comment actions (edit/moderation buttons) safely without destroying drafts
-                const mainDraft =
-                    container.querySelector<HTMLTextAreaElement>(
-                        ".comment-form[data-parent-id=''] textarea[name='content']",
-                    )?.value ?? "";
-                const openReplyForm = container.querySelector<HTMLFormElement>(
-                    ".comment-form[data-parent-id]:not([data-parent-id=''])",
-                );
-                const replySnapshot = openReplyForm
-                    ? {
-                          parentId: openReplyForm.dataset.parentId ?? "",
-                          replyTo: openReplyForm.dataset.replyTo ?? "",
-                          replyAuthor: openReplyForm.dataset.replyAuthor ?? "",
-                          content:
-                              openReplyForm.querySelector<HTMLTextAreaElement>(
-                                  "textarea[name='content']",
-                              )?.value ?? "",
-                      }
-                    : null;
-
                 try {
                     const res = await fetch(
                         `/api/comments?slug=${encodeURIComponent(slug)}&sort=${encodeURIComponent(currentSort)}`,
@@ -1475,6 +1456,27 @@ function bindEvents(container: HTMLElement, slug: string) {
                     if (!res.ok) return;
                     const data = (await res.json()) as CommentsResponse;
                     if (generation !== authInitGeneration || !container.isConnected) return;
+
+                    // Snapshot live drafts right before re-rendering so edits or reply cancellations
+                    // made while /api/comments was in flight are preserved accurately.
+                    const mainDraft =
+                        container.querySelector<HTMLTextAreaElement>(
+                            ".comment-form[data-parent-id=''] textarea[name='content']",
+                        )?.value ?? "";
+                    const openReplyForm = container.querySelector<HTMLFormElement>(
+                        ".comment-form[data-parent-id]:not([data-parent-id=''])",
+                    );
+                    const replySnapshot = openReplyForm
+                        ? {
+                              parentId: openReplyForm.dataset.parentId ?? "",
+                              replyTo: openReplyForm.dataset.replyTo ?? "",
+                              replyAuthor: openReplyForm.dataset.replyAuthor ?? "",
+                              content:
+                                  openReplyForm.querySelector<HTMLTextAreaElement>(
+                                      "textarea[name='content']",
+                                  )?.value ?? "",
+                          }
+                        : null;
 
                     container.innerHTML = renderCommentList(data);
                     bindAvatarFallbacks(container);
