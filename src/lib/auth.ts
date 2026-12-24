@@ -125,22 +125,36 @@ function timingSafeEqual(a: string, b: string): boolean {
     return result === 0;
 }
 
+const TELEGRAM_AUTH_MAX_AGE_SECONDS = 600;
+const TELEGRAM_AUTH_MAX_FUTURE_SKEW_SECONDS = 60;
+
 /**
  * Verify Telegram Login Widget callback data using HMAC-SHA256.
- * Returns true if signature is valid and auth_date is within 10 minutes.
+ * Returns true if signature is valid and auth_date is within allowed age and clock skew.
  */
 export async function verifyTelegramAuth(
     botToken: string,
     data: TelegramAuthData,
 ): Promise<boolean> {
-    // Check auth_date is within 10 minutes (allows for clock skew and slow networks)
+    if (
+        !botToken ||
+        typeof data.auth_date !== "number" ||
+        !Number.isFinite(data.auth_date) ||
+        typeof data.hash !== "string" ||
+        !/^[0-9a-f]{64}$/i.test(data.hash)
+    ) {
+        return false;
+    }
+
+    // Reject stale timestamps (>10 min old) and future timestamps beyond small clock skew
     const now = Math.floor(Date.now() / 1000);
-    if (now - data.auth_date > 600) return false;
+    if (now - data.auth_date > TELEGRAM_AUTH_MAX_AGE_SECONDS) return false;
+    if (data.auth_date - now > TELEGRAM_AUTH_MAX_FUTURE_SKEW_SECONDS) return false;
 
     // Build data_check_string: alphabetically sorted key=value pairs (excluding hash)
     const { hash, ...rest } = data;
     const dataCheckString = Object.entries(rest)
-        .filter(([, v]) => v !== undefined)
+        .filter(([, v]) => v !== undefined && v !== null)
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([k, v]) => `${k}=${v}`)
         .join("\n");
@@ -162,7 +176,7 @@ export async function verifyTelegramAuth(
     // Compare hex using constant-time comparison to prevent timing attacks
     const computedHash = bufferToHex(signature);
 
-    return timingSafeEqual(computedHash, hash);
+    return timingSafeEqual(computedHash, hash.toLowerCase());
 }
 
 // --- Helpers ---

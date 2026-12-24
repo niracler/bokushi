@@ -49,6 +49,22 @@ export const TELEGRAM_CAPTION_LIMIT = 1024;
 export const TELEGRAM_QUOTE_LIMIT = 80;
 const TELEGRAM_MEDIA_LIMIT = 10;
 
+const TELEGRAM_REQUEST_TIMEOUT_MS = 10_000;
+
+/** Flatten nested blockquotes because Telegram Bot API HTML rejects nested <blockquote> tags. */
+function flattenNestedBlockquotes(html: string): string {
+    let depth = 0;
+    return html.replace(/<\/?blockquote>/giu, (tag) => {
+        if (tag.toLowerCase() === "<blockquote>") {
+            depth += 1;
+            return depth === 1 ? "<blockquote>" : "";
+        }
+        if (depth === 0) return "";
+        depth -= 1;
+        return depth === 0 ? "</blockquote>" : "\n";
+    });
+}
+
 function markdownToTelegramHtml(raw: string, imageMode: ImageRenderMode): string {
     const html = md
         .render(raw, { imageMode } satisfies TelegramRenderEnv)
@@ -63,7 +79,7 @@ function markdownToTelegramHtml(raw: string, imageMode: ImageRenderMode): string
         .replace(/<hr\s*\/?>/g, "\n———\n")
         .replace(/<h[1-6][^>]*>/g, "<b>")
         .replace(/<\/h[1-6]>/g, "</b>\n");
-    return sanitizeHtml(html, TELEGRAM_ALLOWED).trim();
+    return flattenNestedBlockquotes(sanitizeHtml(html, TELEGRAM_ALLOWED)).trim();
 }
 
 function decodeHtmlEntities(raw: string): string {
@@ -111,12 +127,12 @@ export function buildTelegramMessage(
     const postUrl = `${SITE_URL}/${encodedSlug}`;
     const commentUrl = `${postUrl}#comment-${encodeURIComponent(params.commentId)}`;
     const author = truncatePlainText(params.author, 50);
-    let header = `<a href="${commentUrl}">${escapeHtml(author)}</a>`;
+    let header = `<a href="${escapeHtml(commentUrl)}">${escapeHtml(author)}</a>`;
 
     if (params.replyToId && params.replyToAuthor) {
         const targetUrl = `${postUrl}#comment-${encodeURIComponent(params.replyToId)}`;
         const targetAuthor = truncatePlainText(params.replyToAuthor, 50);
-        header += ` → <a href="${targetUrl}">${escapeHtml(targetAuthor)}</a>`;
+        header += ` → <a href="${escapeHtml(targetUrl)}">${escapeHtml(targetAuthor)}</a>`;
     }
 
     const quote =
@@ -124,7 +140,7 @@ export function buildTelegramMessage(
             ? summarizeCommentQuote(params.replyToContent)
             : "";
     const title = truncatePlainText(params.postTitle || params.slug, 120);
-    const footer = `↦  <a href="${postUrl}">${escapeHtml(title)}</a>`;
+    const footer = `↦  <a href="${escapeHtml(postUrl)}">${escapeHtml(title)}</a>`;
     const mediaNote = options.omittedMediaCount
         ? `另有 ${options.omittedMediaCount} 张图片，请打开原评论查看。`
         : "";
@@ -162,6 +178,33 @@ export function buildTelegramMessage(
     return best;
 }
 
+function redactToken(text: string, botToken: string): string {
+    return botToken ? text.split(botToken).join("[REDACTED]") : text;
+}
+
+async function readTelegramErrorDetail(
+    response: Response,
+    botToken: string,
+): Promise<{ errorCode?: number; description?: string }> {
+    try {
+        const raw = await response.text();
+        if (!raw) return {};
+        try {
+            const parsed = JSON.parse(raw) as { error_code?: unknown; description?: unknown };
+            return {
+                ...(typeof parsed.error_code === "number" ? { errorCode: parsed.error_code } : {}),
+                ...(typeof parsed.description === "string"
+                    ? { description: redactToken(parsed.description, botToken).slice(0, 200) }
+                    : {}),
+            };
+        } catch {
+            return { description: redactToken(raw, botToken).slice(0, 200) };
+        }
+    } catch {
+        return {};
+    }
+}
+
 async function callTelegram(
     botToken: string,
     method: "sendMessage" | "sendPhoto" | "sendMediaGroup",
@@ -172,9 +215,15 @@ async function callTelegram(
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(TELEGRAM_REQUEST_TIMEOUT_MS),
         });
         if (response.ok) return true;
-        console.error("Telegram notification request failed", { method, status: response.status });
+        const detail = await readTelegramErrorDetail(response, botToken);
+        console.error("Telegram notification request failed", {
+            method,
+            status: response.status,
+            ...detail,
+        });
     } catch (error) {
         console.error("Telegram notification request failed", {
             method,

@@ -70,6 +70,7 @@ const heading = locale === "en" ? "Comments" : "评论";
         width: 2rem;
         height: 2rem;
         border-radius: 50%;
+        object-fit: cover;
         border: 2px solid var(--color-accent-soft);
     }
 
@@ -89,6 +90,7 @@ const heading = locale === "en" ? "Comments" : "评论";
     /* Inline action links (logout, link account, login) */
     .comment-inline-action {
         font-size: var(--font-size-xs);
+        font-family: inherit;
         color: var(--color-text-muted);
         cursor: pointer;
         border: none;
@@ -112,23 +114,65 @@ const heading = locale === "en" ? "Comments" : "评论";
         opacity: 0.4;
     }
 
-    /* Login hint in form footer */
-    .comment-login-hint {
-        display: inline-flex;
+    /* Auth error banner */
+    .comment-auth-banner {
+        display: flex;
         align-items: center;
-        gap: var(--space-2);
-        font-size: var(--font-size-xs);
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-4);
+        margin-bottom: var(--space-4);
+        border-radius: var(--radius-md);
+        border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
+        border-left: 4px solid var(--color-danger);
+        background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+        color: var(--color-text-primary);
+        font-size: var(--font-size-sm);
     }
 
-    .comment-login-hint-text {
+    .comment-auth-banner-close {
+        flex-shrink: 0;
+        border: none;
+        background: none;
         color: var(--color-text-muted);
-        opacity: 0.6;
+        font-size: var(--font-size-base);
+        line-height: 1;
+        padding: var(--space-1);
+        cursor: pointer;
+        border-radius: var(--radius-sm);
+        transition: color var(--transition-base);
+    }
+
+    .comment-auth-banner-close:hover {
+        color: var(--color-text-primary);
+    }
+
+    /* Compact OAuth provider row */
+    .comment-login-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+        margin-bottom: var(--space-3);
+    }
+
+    .comment-login-label {
+        font-size: var(--font-size-xs);
+        color: var(--color-text-muted);
+        margin-right: var(--space-1);
+    }
+
+    .comment-login-providers {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
     }
 
     .comment-login-link {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: var(--space-1);
         color: var(--color-text-secondary);
         text-decoration: none;
         border: 1px solid var(--color-border-soft);
@@ -136,7 +180,9 @@ const heading = locale === "en" ? "Comments" : "评论";
         padding: var(--space-1) var(--space-3);
         border-radius: var(--radius-sm);
         font-size: var(--font-size-xs);
+        font-weight: 500;
         font-family: inherit;
+        line-height: var(--line-height-compact);
         cursor: pointer;
         transition:
             color var(--transition-base),
@@ -147,13 +193,24 @@ const heading = locale === "en" ? "Comments" : "评论";
     .comment-login-link:hover {
         color: var(--color-accent);
         border-color: var(--color-accent-tint);
-        background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+        background: var(--color-accent-tint-6);
+    }
+
+    .comment-login-link:focus-visible {
+        outline: 2px solid var(--color-accent-soft);
+        outline-offset: 2px;
     }
 
     .comment-login-link svg {
         width: 14px;
         height: 14px;
         flex-shrink: 0;
+    }
+
+    .telegram-login-slot,
+    .telegram-link-slot {
+        display: inline-flex;
+        align-items: center;
     }
 
     /* Comment cards */

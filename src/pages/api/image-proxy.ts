@@ -24,6 +24,11 @@ const ALLOWED_HOSTS = new Set([
     "www.gravatar.com",
     "api.dicebear.com",
     "avatars.githubusercontent.com",
+    "lh3.googleusercontent.com",
+    "lh4.googleusercontent.com",
+    "lh5.googleusercontent.com",
+    "lh6.googleusercontent.com",
+    "cdn.discordapp.com",
     "www.google.com",
 ]);
 
@@ -35,6 +40,7 @@ function isAllowedUrl(raw: string): boolean {
         return false;
     }
     if (parsed.protocol !== "https:") return false;
+    if (parsed.port || parsed.username || parsed.password) return false;
     for (const host of ALLOWED_HOSTS) {
         if (parsed.hostname === host || parsed.hostname.endsWith(`.${host}`)) {
             return true;

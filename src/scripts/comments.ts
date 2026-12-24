@@ -1,7 +1,7 @@
 import {
+    bindImageFallbacks,
     bindOrderedImageFallbacks,
     getCommentAvatarSources,
-    proxiedImageUrl,
 } from "../utils/avatarFallback";
 import { renderCommentMarkdown } from "../utils/commentMarkdown";
 
@@ -44,14 +44,15 @@ const commentUi: Record<CommentLocale, Record<string, string>> = {
         save: "保存",
         replyPlaceholder: "回复 {name}...",
         commentPlaceholder: "写下你的评论... 支持 Markdown",
+        signInWith: "快捷登录",
         linkTelegram: "关联 Telegram",
         linkGitHub: "关联 GitHub",
+        linkGoogle: "关联 Google",
+        linkDiscord: "关联 Discord",
         logout: "登出",
         namePlaceholder: "昵称 *",
         emailPlaceholder: "邮箱（选填，用于头像）",
         websitePlaceholder: "网站（选填）",
-        or: "或",
-        login: "登录",
         markdownSupported: "支持 Markdown 语法",
         submitReply: "回复",
         submitComment: "发表评论",
@@ -74,6 +75,13 @@ const commentUi: Record<CommentLocale, Record<string, string>> = {
         loadFailed: "评论加载失败",
         reload: "重新加载",
         loginFailed: "登录失败，请稍后重试",
+        authErrorAlreadyLinked: "该账号已关联到其他用户",
+        authErrorCancelled: "已取消登录",
+        authErrorDenied: "授权未通过，请重试",
+        authErrorLoginRequired: "请先登录后再关联账号",
+        authErrorLinkFailed: "账号关联失败，请稍后重试",
+        authErrorTelegramFailed: "Telegram 登录失败，请稍后重试",
+        dismiss: "关闭",
         setEmail: "设置邮箱",
         editEmail: "修改邮箱",
         emailLabel: "通知邮箱",
@@ -116,14 +124,15 @@ const commentUi: Record<CommentLocale, Record<string, string>> = {
         save: "Save",
         replyPlaceholder: "Reply to {name}...",
         commentPlaceholder: "Write a comment... Markdown supported",
+        signInWith: "Sign in with",
         linkTelegram: "Link Telegram",
         linkGitHub: "Link GitHub",
+        linkGoogle: "Link Google",
+        linkDiscord: "Link Discord",
         logout: "Log out",
         namePlaceholder: "Name *",
         emailPlaceholder: "Email (optional, for avatar)",
         websitePlaceholder: "Website (optional)",
-        or: "or",
-        login: "Log in",
         markdownSupported: "Markdown supported",
         submitReply: "Reply",
         submitComment: "Post comment",
@@ -146,6 +155,13 @@ const commentUi: Record<CommentLocale, Record<string, string>> = {
         loadFailed: "Failed to load comments",
         reload: "Reload",
         loginFailed: "Login failed, please try again",
+        authErrorAlreadyLinked: "This account is already linked to another user",
+        authErrorCancelled: "Sign-in was cancelled",
+        authErrorDenied: "Authorization was denied, please try again",
+        authErrorLoginRequired: "Please sign in before linking an account",
+        authErrorLinkFailed: "Failed to link account, please try again",
+        authErrorTelegramFailed: "Telegram sign-in failed, please try again",
+        dismiss: "Dismiss",
         setEmail: "Set email",
         editEmail: "Edit email",
         emailLabel: "Notify email",
@@ -209,11 +225,29 @@ interface AuthUser {
     linkedProviders: string[];
 }
 
+interface AuthProviders {
+    github: boolean;
+    google: boolean;
+    discord: boolean;
+    telegram: "oidc" | "widget" | false;
+    telegramBotUsername?: string;
+}
+
+const DEFAULT_AUTH_PROVIDERS: AuthProviders = {
+    github: false,
+    google: false,
+    discord: false,
+    telegram: false,
+};
+
 type CommentSort = "latest" | "oldest";
 
 // --- State ---
 
 let currentUser: AuthUser | null = null;
+let authProviders: AuthProviders = { ...DEFAULT_AUTH_PROVIDERS };
+let activeAuthError: string | null = null;
+let activeTelegramForm: HTMLFormElement | null = null;
 let currentSort: CommentSort = "latest";
 let hashNavigationBound = false;
 
@@ -262,14 +296,46 @@ function bindCommentImageFallbacks(container: HTMLElement): void {
 
 // --- Auth helpers ---
 
-async function fetchCurrentUser(): Promise<AuthUser | null> {
+async function fetchAuthState(): Promise<{ user: AuthUser | null; providers: AuthProviders }> {
     try {
         const res = await fetch("/api/auth/me");
-        if (!res.ok) return null;
-        const data = (await res.json()) as { user: AuthUser | null };
-        return data.user;
+        if (!res.ok) return { user: null, providers: { ...DEFAULT_AUTH_PROVIDERS } };
+        const data = (await res.json()) as {
+            user?: AuthUser | null;
+            providers?: Partial<AuthProviders>;
+        };
+        const telegram =
+            data.providers?.telegram === "oidc" || data.providers?.telegram === "widget"
+                ? data.providers.telegram
+                : false;
+        return {
+            user: data.user ?? null,
+            providers: {
+                github: Boolean(data.providers?.github),
+                google: Boolean(data.providers?.google),
+                discord: Boolean(data.providers?.discord),
+                telegram,
+                telegramBotUsername: data.providers?.telegramBotUsername,
+            },
+        };
     } catch {
-        return null;
+        return { user: null, providers: { ...DEFAULT_AUTH_PROVIDERS } };
+    }
+}
+
+function resolveAuthErrorMessage(code: string): string {
+    switch (code) {
+        case "account_already_linked":
+            return ct("authErrorAlreadyLinked");
+        case "auth_cancelled":
+            return ct("authErrorCancelled");
+        case "oauth_denied":
+            return ct("authErrorDenied");
+        case "login_required":
+        case "link_session_mismatch":
+            return ct("authErrorLoginRequired");
+        default:
+            return ct("loginFailed");
     }
 }
 
@@ -426,7 +492,7 @@ function renderCommentCard(comment: CommentNode, isReply = false, parentOverride
 						</div>
 						<div class="comment-body" style="opacity:0.5">${deletedContent}</div>
 						<div class="comment-actions">
-							<button class="comment-restore-btn" data-restore-id="${comment.id}">${ct("restore")}</button>
+							<button type="button" class="comment-restore-btn" data-restore-id="${comment.id}">${ct("restore")}</button>
 						</div>
 					</div>
 				</div>
@@ -460,6 +526,7 @@ function renderCommentCard(comment: CommentNode, isReply = false, parentOverride
         : "";
     const editBtn = isEditableByCurrentUser
         ? `<button
+							type="button"
 							class="edit-btn comment-edit-btn"
 							data-edit-id="${comment.id}"
 							data-edit-content="${escapeHtml(comment.content)}"
@@ -471,6 +538,7 @@ function renderCommentCard(comment: CommentNode, isReply = false, parentOverride
         : "";
     const pinBtn = isPinEditable
         ? `<button
+							type="button"
 							class="comment-pin-btn"
 							data-pin-id="${comment.id}"
 							data-pin-state="${comment.is_pinned ? "1" : "0"}"
@@ -482,7 +550,7 @@ function renderCommentCard(comment: CommentNode, isReply = false, parentOverride
 
     const deleteBtn =
         isAdminUser && comment.status !== "deleted"
-            ? `<button class="comment-delete-btn" data-delete-id="${comment.id}">${ct("deleteComment")}</button>`
+            ? `<button type="button" class="comment-delete-btn" data-delete-id="${comment.id}">${ct("deleteComment")}</button>`
             : "";
 
     // Admin-only: email management for OAuth users (excluding self) and anonymous commenters
@@ -500,9 +568,9 @@ function renderCommentCard(comment: CommentNode, isReply = false, parentOverride
             emailBadge = `<span class="comment-email-display" title="${ct("emailLabel")}">${maskEmail(hasEmail)}</span>`;
         }
         if (comment.user_id) {
-            emailBtn = `<button class="comment-email-btn" data-email-user="${comment.user_id}" data-email-current="${escapeHtml(comment.user_email || "")}">${hasEmail ? ct("editEmail") : ct("setEmail")}</button>`;
+            emailBtn = `<button type="button" class="comment-email-btn" data-email-user="${comment.user_id}" data-email-current="${escapeHtml(comment.user_email || "")}">${hasEmail ? ct("editEmail") : ct("setEmail")}</button>`;
         } else {
-            emailBtn = `<button class="comment-email-btn" data-email-anon="1" data-email-author="${escapeHtml(comment.author)}" data-email-website="${escapeHtml(comment.website || "")}" data-email-current="${escapeHtml(comment.email || "")}">${hasEmail ? ct("editEmail") : ct("setEmail")}</button>`;
+            emailBtn = `<button type="button" class="comment-email-btn" data-email-anon="1" data-email-author="${escapeHtml(comment.author)}" data-email-website="${escapeHtml(comment.website || "")}" data-email-current="${escapeHtml(comment.email || "")}">${hasEmail ? ct("editEmail") : ct("setEmail")}</button>`;
         }
     }
 
@@ -530,6 +598,7 @@ function renderCommentCard(comment: CommentNode, isReply = false, parentOverride
 					</div>
 					<div class="comment-actions">
 						<button
+							type="button"
 							class="reply-btn comment-reply-btn"
 							data-reply-to="${comment.id}"
 							data-reply-author="${escapeHtml(comment.author)}"
@@ -575,6 +644,59 @@ function renderEditForm(commentId: string, originalContent: string, createdAt: s
 		</div>`;
 }
 
+const PROVIDER_ICONS = {
+    github: `<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>`,
+    google: `<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>`,
+    telegram: `<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>`,
+    discord: `<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>`,
+} as const;
+
+function renderLoginBar(redirect: string): string {
+    const buttons: string[] = [];
+
+    if (authProviders.github) {
+        buttons.push(
+            `<a href="/api/auth/github?redirect=${redirect}" class="comment-login-link" data-auth-provider="github">${PROVIDER_ICONS.github}GitHub</a>`,
+        );
+    }
+    if (authProviders.google) {
+        buttons.push(
+            `<a href="/api/auth/google?redirect=${redirect}" class="comment-login-link" data-auth-provider="google">${PROVIDER_ICONS.google}Google</a>`,
+        );
+    }
+    if (authProviders.telegram === "oidc") {
+        buttons.push(
+            `<a href="/api/auth/telegram?redirect=${redirect}" class="comment-login-link" data-auth-provider="telegram">${PROVIDER_ICONS.telegram}Telegram</a>`,
+        );
+    } else if (authProviders.telegram === "widget") {
+        buttons.push(
+            `<span class="telegram-login-slot"><button type="button" class="telegram-login-btn comment-login-link" data-auth-provider="telegram">${PROVIDER_ICONS.telegram}Telegram</button></span>`,
+        );
+    }
+    if (authProviders.discord) {
+        buttons.push(
+            `<a href="/api/auth/discord?redirect=${redirect}" class="comment-login-link" data-auth-provider="discord">${PROVIDER_ICONS.discord}Discord</a>`,
+        );
+    }
+
+    if (buttons.length === 0) return "";
+
+    return `
+        <div class="comment-login-bar">
+            <span class="comment-login-label">${ct("signInWith")}</span>
+            <div class="comment-login-providers">${buttons.join("")}</div>
+        </div>`;
+}
+
+function renderAuthBanner(): string {
+    if (!activeAuthError) return "";
+    return `
+        <div class="comment-auth-banner" role="alert">
+            <span>${escapeHtml(activeAuthError)}</span>
+            <button type="button" class="comment-auth-banner-close" aria-label="${ct("dismiss")}">×</button>
+        </div>`;
+}
+
 // Unified comment form: auth is integrated, not separate
 function renderCommentForm(parentId?: string, replyAuthor?: string): string {
     const prefix = replyAuthor ? `@${replyAuthor} ` : "";
@@ -587,30 +709,54 @@ function renderCommentForm(parentId?: string, replyAuthor?: string): string {
         ? ct("replyPlaceholder", { name: replyAuthor || "" })
         : ct("commentPlaceholder");
 
+    const redirect = encodeURIComponent(window.location.pathname);
+
     // Logged-in: show user bar above textarea
-    // Not logged in: show identity fields + login links in footer
+    // Not logged in: show enabled OAuth login bar + anonymous identity fields
     let userBar = "";
+    let loginBar = "";
     let identityFields = "";
-    let loginHint = "";
 
     if (currentUser) {
-        const avatarSrc = currentUser.avatar_url
-            ? escapeHtml(proxiedImageUrl(currentUser.avatar_url))
-            : proxiedImageUrl("https://www.gravatar.com/avatar/?d=mp&s=48");
+        const avatarSources = getCommentAvatarSources({
+            author: currentUser.name,
+            avatarUrl: currentUser.avatar_url,
+            gravatarHash: null,
+            website: null,
+        });
         const adminBadge =
-            currentUser.role === "admin" ? ` <span class="comment-badge">Admin</span>` : "";
+            currentUser.role === "admin"
+                ? ` <span class="comment-badge">${ct("adminBadge")}</span>`
+                : "";
 
         const linkButtons: string[] = [];
-        if (!currentUser.linkedProviders.includes("telegram")) {
+        if (authProviders.github && !currentUser.linkedProviders.includes("github")) {
             linkButtons.push(
-                `<button class="link-telegram-btn comment-inline-action">${ct("linkTelegram")}</button>`,
+                `<a href="/api/auth/github?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="github">${ct("linkGitHub")}</a>`,
             );
         }
-        if (!currentUser.linkedProviders.includes("github")) {
+        if (authProviders.google && !currentUser.linkedProviders.includes("google")) {
             linkButtons.push(
-                `<a href="/api/auth/github?redirect=${encodeURIComponent(window.location.pathname)}" class="comment-inline-action">${ct("linkGitHub")}</a>`,
+                `<a href="/api/auth/google?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="google">${ct("linkGoogle")}</a>`,
             );
         }
+        if (authProviders.telegram && !currentUser.linkedProviders.includes("telegram")) {
+            if (authProviders.telegram === "oidc") {
+                linkButtons.push(
+                    `<a href="/api/auth/telegram?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="telegram">${ct("linkTelegram")}</a>`,
+                );
+            } else {
+                linkButtons.push(
+                    `<span class="telegram-link-slot"><button type="button" class="link-telegram-btn comment-inline-action" data-link-provider="telegram">${ct("linkTelegram")}</button></span>`,
+                );
+            }
+        }
+        if (authProviders.discord && !currentUser.linkedProviders.includes("discord")) {
+            linkButtons.push(
+                `<a href="/api/auth/discord?mode=link&redirect=${redirect}" class="comment-inline-action" data-link-provider="discord">${ct("linkDiscord")}</a>`,
+            );
+        }
+
         const linkSection =
             linkButtons.length > 0
                 ? `<span class="comment-inline-sep">·</span>${linkButtons.join('<span class="comment-inline-sep">·</span>')}`
@@ -618,45 +764,29 @@ function renderCommentForm(parentId?: string, replyAuthor?: string): string {
 
         userBar = `
             <div class="comment-user-bar">
-                <img src="${avatarSrc}" alt="" />
+                <img src="${escapeHtml(avatarSources.src)}" alt="" class="comment-user-avatar" />
                 <div class="user-meta">
                     <span class="user-name">${escapeHtml(currentUser.name)}</span>
                     ${adminBadge}
                     <span class="comment-inline-sep">·</span>
-                    <button class="logout-btn comment-inline-action comment-inline-action--danger">${ct("logout")}</button>
+                    <button type="button" class="logout-btn comment-inline-action comment-inline-action--danger">${ct("logout")}</button>
                     ${linkSection}
                 </div>
             </div>`;
     } else {
+        loginBar = renderLoginBar(redirect);
         identityFields = `
             <div class="comment-form-fields">
                 <input type="text" name="author" placeholder="${ct("namePlaceholder")}" required maxlength="50" class="comment-input" />
                 <input type="email" name="email" placeholder="${ct("emailPlaceholder")}" maxlength="200" class="comment-input" />
                 <input type="url" name="website" placeholder="${ct("websitePlaceholder")}" maxlength="200" class="comment-input" />
             </div>`;
-
-        // Small inline login links in the footer
-        const redirect = encodeURIComponent(window.location.pathname);
-        loginHint = `
-            <span class="comment-login-hint">
-                <span class="comment-login-hint-text">${ct("or")}</span>
-                <a href="/api/auth/github?redirect=${redirect}" class="comment-login-link">
-                    <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                    GitHub
-                </a>
-                <div id="telegram-login-container" style="display:inline-flex;align-items:center">
-                    <button id="telegram-login-btn" class="comment-login-link">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
-                        Telegram
-                    </button>
-                </div>
-                <span class="comment-login-hint-text">${ct("login")}</span>
-            </span>`;
     }
 
     return `
 		<form class="${formClass}" data-parent-id="${parentId || ""}">
 			${userBar}
+			${loginBar}
 			${identityFields}
 			<textarea
 				name="content"
@@ -670,7 +800,6 @@ function renderCommentForm(parentId?: string, replyAuthor?: string): string {
 			<div class="comment-form-footer">
 				<span class="comment-form-hint">${ct("markdownSupported")}</span>
 				<div class="comment-form-actions">
-					${loginHint}
 					${cancelBtn}
 					<button type="submit" class="submit-btn comment-submit-btn">${parentId ? ct("submitReply") : ct("submitComment")}</button>
 				</div>
@@ -723,8 +852,10 @@ function renderSortToolbar(total: number): string {
 
 function renderCommentList(data: CommentsResponse): string {
     pendingAvatarFallbacks.length = 0;
+    const authBanner = renderAuthBanner();
     if (data.comments.length === 0) {
         return `
+			${authBanner}
 			${renderSortToolbar(data.total)}
 			<div class="comment-empty">
 				<div class="comment-empty-illustration">
@@ -738,7 +869,7 @@ function renderCommentList(data: CommentsResponse): string {
 			${renderCommentForm()}`;
     }
 
-    let html = renderSortToolbar(data.total);
+    let html = authBanner + renderSortToolbar(data.total);
     html += '<div class="comment-list">';
     for (let i = 0; i < data.comments.length; i++) {
         const comment = data.comments[i];
@@ -766,27 +897,38 @@ declare global {
     }
 }
 
-function setupTelegramWidget(container: HTMLElement) {
-    const loginBtn = container.querySelector("#telegram-login-btn");
-    if (loginBtn) {
-        loginBtn.addEventListener("click", () => {
-            openTelegramLoginPopup();
-        });
+function showAuthFeedbackError(message: string): void {
+    const errorEl = activeTelegramForm?.querySelector<HTMLElement>(".form-error");
+    if (errorEl) {
+        showError(errorEl, message);
+        return;
     }
+
+    activeAuthError = message;
+    const container = document.querySelector<HTMLElement>(CONTAINER_SELECTOR);
+    if (!container) return;
+
+    container.querySelector(".comment-auth-banner")?.remove();
+    container.insertAdjacentHTML("afterbegin", renderAuthBanner());
 }
 
-function openTelegramLoginPopup() {
-    const widgetContainer = document.getElementById("telegram-login-container");
-    if (!widgetContainer) return;
+function mountTelegramWidget(slot: HTMLElement, form: HTMLFormElement): void {
+    activeTelegramForm = form;
+    const errorEl = form.querySelector<HTMLElement>(".form-error");
+    if (errorEl) hideError(errorEl);
 
-    widgetContainer.innerHTML = "";
+    const botUsername = authProviders.telegramBotUsername || "tomoko_aibot";
+    slot.innerHTML = "";
     const script = document.createElement("script");
     script.src = "https://telegram.org/js/telegram-widget.js?22";
-    script.setAttribute("data-telegram-login", "tomoko_aibot");
+    script.setAttribute("data-telegram-login", botUsername);
     script.setAttribute("data-size", "medium");
     script.setAttribute("data-onauth", "onTelegramAuth(user)");
     script.setAttribute("data-request-access", "write");
-    widgetContainer.appendChild(script);
+    script.addEventListener("error", () => {
+        showAuthFeedbackError(ct("authErrorTelegramFailed"));
+    });
+    slot.appendChild(script);
 }
 
 async function handleTelegramAuth(telegramData: Record<string, unknown>) {
@@ -798,9 +940,12 @@ async function handleTelegramAuth(telegramData: Record<string, unknown>) {
         });
         if (res.ok) {
             window.location.reload();
+            return;
         }
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        showAuthFeedbackError(data.error || ct("authErrorTelegramFailed"));
     } catch {
-        console.error("Telegram auth failed");
+        showAuthFeedbackError(ct("authErrorTelegramFailed"));
     }
 }
 
@@ -813,12 +958,16 @@ async function handleTelegramLink(telegramData: Record<string, unknown>) {
         });
         if (res.ok) {
             window.location.reload();
-        } else {
-            const data = (await res.json()) as { error?: string };
-            console.error("Telegram link failed:", data.error || "关联失败");
+            return;
         }
+        if (res.status === 409) {
+            showAuthFeedbackError(ct("authErrorAlreadyLinked"));
+            return;
+        }
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        showAuthFeedbackError(data.error || ct("authErrorLinkFailed"));
     } catch {
-        console.error("Telegram link failed");
+        showAuthFeedbackError(ct("authErrorLinkFailed"));
     }
 }
 
@@ -832,9 +981,23 @@ window.onTelegramAuth = (user: Record<string, unknown>) => {
 
 // --- Event handling ---
 
-function bindFormAuthEvents(container: HTMLElement) {
+function bindFormAuthEvents(form: HTMLFormElement) {
+    // Bind user-bar avatar fallback if logged in
+    if (currentUser) {
+        const avatarImg = form.querySelector<HTMLImageElement>(".comment-user-avatar");
+        if (avatarImg) {
+            const { fallbacks } = getCommentAvatarSources({
+                author: currentUser.name,
+                avatarUrl: currentUser.avatar_url,
+                gravatarHash: null,
+                website: null,
+            });
+            bindImageFallbacks(avatarImg, fallbacks);
+        }
+    }
+
     // Logout button (inside form user bar)
-    container.querySelector(".logout-btn")?.addEventListener("click", async () => {
+    form.querySelector(".logout-btn")?.addEventListener("click", async () => {
         const ok = await logout();
         if (ok) {
             currentUser = null;
@@ -842,13 +1005,21 @@ function bindFormAuthEvents(container: HTMLElement) {
         }
     });
 
-    // Link Telegram button
-    container.querySelector(".link-telegram-btn")?.addEventListener("click", () => {
-        openTelegramLoginPopup();
+    // Link Telegram button (widget fallback mode, scoped to this form's slot)
+    form.querySelector(".link-telegram-btn")?.addEventListener("click", () => {
+        const slot = form.querySelector<HTMLElement>(".telegram-link-slot");
+        if (slot) {
+            mountTelegramWidget(slot, form);
+        }
     });
 
-    // Telegram login button (inside form footer)
-    setupTelegramWidget(container);
+    // Telegram login button (widget fallback mode, scoped to this form's slot)
+    form.querySelector(".telegram-login-btn")?.addEventListener("click", () => {
+        const slot = form.querySelector<HTMLElement>(".telegram-login-slot");
+        if (slot) {
+            mountTelegramWidget(slot, form);
+        }
+    });
 }
 
 function bindEditEvents(container: HTMLElement) {
@@ -1019,8 +1190,8 @@ function bindModerationEvents(container: HTMLElement, slug: string) {
 
             const formHtml = `<div class="comment-email-form" style="display:flex;gap:0.5rem;align-items:center;margin-top:0.5rem;width:100%">
                 <input type="email" class="comment-email-input" value="${currentEmail}" placeholder="${ct("emailPlaceholderNotify")}" style="flex:1;padding:4px 8px;border:1px solid var(--color-border);border-radius:4px;font-size:13px;background:var(--color-bg-surface);color:var(--color-text-primary)">
-                <button class="comment-email-save" style="padding:4px 12px;font-size:13px;border-radius:4px;background:var(--color-text-primary);color:var(--color-bg-surface);border:none;cursor:pointer">${ct("save")}</button>
-                <button class="comment-email-cancel" style="padding:4px 8px;font-size:13px;cursor:pointer;background:none;border:none;color:var(--color-text-muted)">${ct("cancel")}</button>
+                <button type="button" class="comment-email-save" style="padding:4px 12px;font-size:13px;border-radius:4px;background:var(--color-text-primary);color:var(--color-bg-surface);border:none;cursor:pointer">${ct("save")}</button>
+                <button type="button" class="comment-email-cancel" style="padding:4px 8px;font-size:13px;cursor:pointer;background:none;border:none;color:var(--color-text-muted)">${ct("cancel")}</button>
             </div>`;
             actionsDiv.insertAdjacentHTML("beforeend", formHtml);
 
@@ -1116,9 +1287,17 @@ function bindEvents(container: HTMLElement, slug: string) {
     if (container.dataset.eventsBound !== "true") {
         container.dataset.eventsBound = "true";
 
-        // Reply + sort actions (delegated)
+        // Reply + sort + auth-banner dismiss actions (delegated)
         container.addEventListener("click", async (e) => {
             const target = e.target as HTMLElement;
+
+            const closeBannerBtn = target.closest<HTMLButtonElement>(".comment-auth-banner-close");
+            if (closeBannerBtn) {
+                e.preventDefault();
+                activeAuthError = null;
+                closeBannerBtn.closest(".comment-auth-banner")?.remove();
+                return;
+            }
 
             const sortBtn = target.closest<HTMLButtonElement>(".comment-sort-btn");
             if (sortBtn) {
@@ -1315,21 +1494,19 @@ async function initCommentSection() {
     const slug = container.dataset.commentSlug;
     if (!slug) return;
 
-    // Show auth error toast if redirected back with an error param
+    // Persist auth error message across the initial comment load render
     const pageUrl = new URL(window.location.href);
     const authError = pageUrl.searchParams.get("auth_error");
     if (authError) {
-        const errorEl = document.createElement("p");
-        errorEl.className = "comment-error";
-        errorEl.textContent = ct("loginFailed");
-        errorEl.style.display = "block";
-        container.insertAdjacentElement("afterbegin", errorEl);
+        activeAuthError = resolveAuthErrorMessage(authError);
         pageUrl.searchParams.delete("auth_error");
         history.replaceState(null, "", pageUrl.toString());
     }
 
-    // Fetch auth state before rendering (auth is integrated into the form)
-    currentUser = await fetchCurrentUser();
+    // Fetch auth state and enabled providers before rendering (auth is integrated into the form)
+    const authState = await fetchAuthState();
+    currentUser = authState.user;
+    authProviders = authState.providers;
     bindCommentHashNavigation();
     loadComments(container, slug);
 }
