@@ -257,6 +257,20 @@ function cookiePairFromSetCookie(setCookie) {
     return setCookie.split(";")[0];
 }
 
+function stateCookiePair(response) {
+    const raw = response.headers.get("Set-Cookie");
+    assert.ok(raw, "Expected Set-Cookie header for oauth_state");
+    assert.match(
+        raw,
+        /^oauth_state=[^;]+; HttpOnly; Secure; SameSite=Lax; Path=\/api\/auth; Max-Age=600$/,
+    );
+    return cookiePairFromSetCookie(raw);
+}
+
+function combineCookies(...cookies) {
+    return cookies.filter(Boolean).join("; ");
+}
+
 // --- 1. Telegram OIDC JWT + Token Exchange ---
 
 test("Telegram OIDC verifies valid RS256 ID token and rejects tampered/bad claims", async () => {
@@ -321,14 +335,47 @@ test("Telegram OIDC verifies valid RS256 ID token and rejects tampered/bad claim
             picture: "https://t.me/i/userpic/320/alice.jpg",
         });
 
-        // Fallback to `sub` when numeric `id` is absent
+        // Accepts positive numeric string `id` when valid `sub` is present
+        const stringIdToken = await signJwt(
+            { alg: "RS256", kid: "oidc-1" },
+            {
+                iss: TELEGRAM_OIDC_ISSUER,
+                aud: clientId,
+                exp: now + 300,
+                sub: "tg-sub-str",
+                id: "777002",
+            },
+            rsa.privateKey,
+        );
+        const stringIdClaims = await verifyTelegramIdToken(stringIdToken, clientId, now);
+        assert.equal(stringIdClaims.userId, "777002");
+
+        // Rejects token missing numeric `id` (never falls back to `sub`)
         const subOnlyToken = await signJwt(
             { alg: "RS256", kid: "oidc-1" },
             { iss: TELEGRAM_OIDC_ISSUER, aud: clientId, exp: now + 300, sub: "tg-sub-only" },
             rsa.privateKey,
         );
-        const subClaims = await verifyTelegramIdToken(subOnlyToken, clientId, now);
-        assert.equal(subClaims.userId, "tg-sub-only");
+        await assert.rejects(
+            () => verifyTelegramIdToken(subOnlyToken, clientId, now),
+            /valid numeric Telegram user id/i,
+        );
+
+        // Rejects non-positive / non-numeric `id` and missing `sub`
+        for (const badPayload of [
+            { iss: TELEGRAM_OIDC_ISSUER, aud: clientId, exp: now + 300, sub: "s", id: 0 },
+            { iss: TELEGRAM_OIDC_ISSUER, aud: clientId, exp: now + 300, sub: "s", id: -10 },
+            { iss: TELEGRAM_OIDC_ISSUER, aud: clientId, exp: now + 300, sub: "s", id: "0123" },
+            { iss: TELEGRAM_OIDC_ISSUER, aud: clientId, exp: now + 300, sub: "s", id: "abc" },
+            { iss: TELEGRAM_OIDC_ISSUER, aud: clientId, exp: now + 300, id: 12345 },
+        ]) {
+            const badToken = await signJwt(
+                { alg: "RS256", kid: "oidc-1" },
+                badPayload,
+                rsa.privateKey,
+            );
+            await assert.rejects(() => verifyTelegramIdToken(badToken, clientId, now));
+        }
 
         // Bad signature (wrong key)
         const badSigToken = await signJwt(
@@ -392,6 +439,7 @@ test("Telegram OIDC start + callback flow signs user in with PKCE S256", async (
         request: new Request("https://example.com/api/auth/telegram?redirect=/posts/hello"),
     });
     assert.equal(startRes.status, 302);
+    const stateCookie = stateCookiePair(startRes);
     const redirectTarget = new URL(startRes.headers.get("Location"));
     assert.equal(redirectTarget.origin, "https://oauth.telegram.org");
     assert.equal(redirectTarget.pathname, "/auth");
@@ -415,6 +463,7 @@ test("Telegram OIDC start + callback flow signs user in with PKCE S256", async (
                     iss: TELEGRAM_OIDC_ISSUER,
                     aud: "987654",
                     exp: now + 300,
+                    sub: "tg-sub-555111",
                     id: 555111,
                     name: "Bob TG",
                     preferred_username: "bob_tg",
@@ -434,11 +483,20 @@ test("Telegram OIDC start + callback flow signs user in with PKCE S256", async (
         const cbRes = await telegramOidcCallback({
             request: new Request(
                 `https://example.com/api/auth/telegram/callback?code=tg-code&state=${encodeURIComponent(state)}`,
+                { headers: { Cookie: stateCookie } },
             ),
         });
         assert.equal(cbRes.status, 302);
         assert.equal(cbRes.headers.get("Location"), "/posts/hello");
-        assert.match(cbRes.headers.get("Set-Cookie") ?? "", /^session=/);
+        const setCookies = cbRes.headers.getSetCookie();
+        assert.ok(
+            setCookies.some((c) => c.startsWith("oauth_state=;") && c.includes("Max-Age=0")),
+            "Expected oauth_state clearing cookie",
+        );
+        assert.ok(
+            setCookies.some((c) => c.startsWith("session=")),
+            "Expected session cookie",
+        );
         assert.equal(db.oauthAccounts.get("telegram:555111")?.provider_name, "bob_tg");
     } finally {
         clearTelegramJwksCache();
@@ -526,6 +584,7 @@ test("Google OAuth handles login, email backfill without overwrite, linking, 409
         ),
     });
     assert.equal(linkStart.status, 302);
+    const linkStateCookie = stateCookiePair(linkStart);
     const googleAuthUrl = new URL(linkStart.headers.get("Location"));
     assert.equal(googleAuthUrl.searchParams.get("code_challenge_method"), "S256");
     assert.equal(googleAuthUrl.searchParams.get("scope"), "openid profile email");
@@ -559,7 +618,7 @@ test("Google OAuth handles login, email backfill without overwrite, linking, 409
         const linkCb = await googleCallback({
             request: new Request(
                 `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(linkState)}`,
-                { headers: { Cookie: adminCookie } },
+                { headers: { Cookie: combineCookies(adminCookie, linkStateCookie) } },
             ),
         });
         assert.equal(linkCb.status, 302);
@@ -572,10 +631,12 @@ test("Google OAuth handles login, email backfill without overwrite, linking, 409
         const loginStart = await startGoogle({
             request: new Request("https://example.com/api/auth/google?redirect=/posts/article"),
         });
+        const loginStateCookie = stateCookiePair(loginStart);
         const loginState = new URL(loginStart.headers.get("Location")).searchParams.get("state");
         const loginCb = await googleCallback({
             request: new Request(
                 `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(loginState)}`,
+                { headers: { Cookie: loginStateCookie } },
             ),
         });
         assert.equal(loginCb.status, 302);
@@ -600,13 +661,14 @@ test("Google OAuth handles login, email backfill without overwrite, linking, 409
                 headers: { Cookie: otherCookie },
             }),
         });
+        const conflictStateCookie = stateCookiePair(conflictStart);
         const conflictState = new URL(conflictStart.headers.get("Location")).searchParams.get(
             "state",
         );
         const conflictCb = await googleCallback({
             request: new Request(
                 `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(conflictState)}`,
-                { headers: { Cookie: otherCookie } },
+                { headers: { Cookie: combineCookies(otherCookie, conflictStateCookie) } },
             ),
         });
         assert.equal(conflictCb.status, 302);
@@ -628,13 +690,14 @@ test("Google OAuth handles login, email backfill without overwrite, linking, 409
                 headers: { Cookie: otherCookie },
             }),
         });
+        const freshLinkStateCookie = stateCookiePair(freshLinkStart);
         const freshLinkState = new URL(freshLinkStart.headers.get("Location")).searchParams.get(
             "state",
         );
         const freshLinkCb = await googleCallback({
             request: new Request(
                 `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(freshLinkState)}`,
-                { headers: { Cookie: otherCookie } },
+                { headers: { Cookie: combineCookies(otherCookie, freshLinkStateCookie) } },
             ),
         });
         assert.equal(freshLinkCb.status, 302);
@@ -677,6 +740,7 @@ test("Discord OAuth builds CDN avatar URLs, handles login + cancel, and backfill
         request: new Request("https://example.com/api/auth/discord?redirect=/blog/test"),
     });
     assert.equal(startRes.status, 302);
+    const stateCookie = stateCookiePair(startRes);
     const discordUrl = new URL(startRes.headers.get("Location"));
     assert.equal(discordUrl.searchParams.get("code_challenge_method"), "S256");
     assert.equal(discordUrl.searchParams.get("scope"), "identify email");
@@ -710,6 +774,7 @@ test("Discord OAuth builds CDN avatar URLs, handles login + cancel, and backfill
         const cbRes = await discordCallback({
             request: new Request(
                 `https://example.com/api/auth/discord/callback?code=d-code&state=${encodeURIComponent(state)}`,
+                { headers: { Cookie: stateCookie } },
             ),
         });
         assert.equal(cbRes.status, 302);
@@ -724,14 +789,16 @@ test("Discord OAuth builds CDN avatar URLs, handles login + cancel, and backfill
             "https://cdn.discordapp.com/avatars/99887766/abc123.png?size=128",
         );
 
-        // User cancels Discord OAuth -> clean auth_cancelled redirect
+        // User cancels Discord OAuth -> clean auth_cancelled redirect + clears state cookie
         const cancelStart = await startDiscord({
             request: new Request("https://example.com/api/auth/discord?redirect=/blog/test"),
         });
+        const cancelStateCookie = stateCookiePair(cancelStart);
         const cancelState = new URL(cancelStart.headers.get("Location")).searchParams.get("state");
         const cancelCb = await discordCallback({
             request: new Request(
                 `https://example.com/api/auth/discord/callback?error=access_denied&state=${encodeURIComponent(cancelState)}`,
+                { headers: { Cookie: cancelStateCookie } },
             ),
         });
         assert.equal(cancelCb.status, 302);
@@ -739,6 +806,7 @@ test("Discord OAuth builds CDN avatar URLs, handles login + cancel, and backfill
             cancelCb.headers.get("Location"),
             "https://example.com/blog/test?auth_error=auth_cancelled",
         );
+        assert.match(cancelCb.headers.get("Set-Cookie") ?? "", /oauth_state=;.*Max-Age=0/);
     } finally {
         globalThis.fetch = originalFetch;
     }
@@ -836,12 +904,14 @@ test("GitHub OAuth links to logged-in Telegram user instead of creating a duplic
         }),
     });
     assert.equal(startRes.status, 302);
+    const stateCookie = stateCookiePair(startRes);
     const state = new URL(startRes.headers.get("Location")).searchParams.get("state");
 
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input) => {
         const url = input instanceof Request ? input.url : String(input);
-        if (url.includes("github.com/login/oauth/access_token")) {
+        const parsed = new URL(url);
+        if (parsed.hostname === "github.com" && parsed.pathname === "/login/oauth/access_token") {
             return Response.json({ access_token: "gh-tok", token_type: "bearer", scope: "" });
         }
         if (url === "https://api.github.com/user") {
@@ -859,7 +929,7 @@ test("GitHub OAuth links to logged-in Telegram user instead of creating a duplic
         const cbRes = await githubCallback({
             request: new Request(
                 `https://example.com/api/auth/github/callback?code=gh-code&state=${encodeURIComponent(state)}`,
-                { headers: { Cookie: cookie } },
+                { headers: { Cookie: combineCookies(cookie, stateCookie) } },
             ),
         });
         assert.equal(cbRes.status, 302);
@@ -1055,7 +1125,7 @@ test("POST /api/comments schedules Telegram notification via locals.cfContext.wa
     const originalFetch = globalThis.fetch;
     let telegramCalled = false;
     globalThis.fetch = async (input) => {
-        if (String(input).includes("api.telegram.org")) {
+        if (new URL(String(input)).hostname === "api.telegram.org") {
             telegramCalled = true;
             return new Response("ok", { status: 200 });
         }
@@ -1215,6 +1285,7 @@ test("OAuth callback error logging omits raw upstream payloads and state secrets
         const res = await googleCallback({
             request: new Request(
                 `https://example.com/api/auth/google/callback?code=bad&state=${sensitiveState}`,
+                { headers: { Cookie: `oauth_state=${sensitiveState}` } },
             ),
         });
         assert.equal(res.status, 302);
@@ -1230,5 +1301,82 @@ test("OAuth callback error logging omits raw upstream payloads and state secrets
     } finally {
         globalThis.fetch = originalFetch;
         console.error = originalConsoleError;
+    }
+});
+
+test("OAuth callback rejects missing or mismatched oauth_state cookie without consuming KV state", async () => {
+    const kv = createMemoryKv();
+    const db = createMemoryAuthDb();
+    resetEnv({
+        COMMENTS_DB: db,
+        GOOGLE_CLIENT_ID: "g-id",
+        GOOGLE_CLIENT_SECRET: "g-secret",
+        SESSIONS: kv,
+    });
+
+    const startRes = await startGoogle({
+        request: new Request("https://example.com/api/auth/google?redirect=/posts/csrf"),
+    });
+    const stateCookie = stateCookiePair(startRes);
+    const state = new URL(startRes.headers.get("Location")).searchParams.get("state");
+    assert.ok(await kv.get(`oauth_state:${state}`));
+
+    // Missing oauth_state cookie -> 400 and KV entry stays intact
+    const missingCookieRes = await googleCallback({
+        request: new Request(
+            `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(state)}`,
+        ),
+    });
+    assert.equal(missingCookieRes.status, 400);
+    assert.ok(await kv.get(`oauth_state:${state}`), "Missing cookie must not consume KV state");
+
+    // Mismatched oauth_state cookie -> 400 and KV entry stays intact
+    const wrongCookieRes = await googleCallback({
+        request: new Request(
+            `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(state)}`,
+            { headers: { Cookie: "oauth_state=different-browser-state" } },
+        ),
+    });
+    assert.equal(wrongCookieRes.status, 400);
+    assert.ok(await kv.get(`oauth_state:${state}`), "Mismatched cookie must not consume KV state");
+
+    // Valid matching cookie succeeds and consumes KV state + emits both Set-Cookie headers
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url === "https://oauth2.googleapis.com/token") {
+            return Response.json({
+                access_token: "g-token",
+                token_type: "Bearer",
+                expires_in: 3600,
+            });
+        }
+        if (url === "https://openidconnect.googleapis.com/v1/userinfo") {
+            return Response.json({
+                sub: "csrf-sub-1",
+                name: "Safe User",
+                email: "safe@example.com",
+                email_verified: true,
+            });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+        const validRes = await googleCallback({
+            request: new Request(
+                `https://example.com/api/auth/google/callback?code=g-code&state=${encodeURIComponent(state)}`,
+                { headers: { Cookie: stateCookie } },
+            ),
+        });
+        assert.equal(validRes.status, 302);
+        assert.equal(validRes.headers.get("Location"), "/posts/csrf");
+        assert.equal(await kv.get(`oauth_state:${state}`), null);
+        const setCookies = validRes.headers.getSetCookie();
+        assert.equal(setCookies.length, 2);
+        assert.ok(setCookies.some((c) => c.startsWith("oauth_state=;") && c.includes("Max-Age=0")));
+        assert.ok(setCookies.some((c) => c.startsWith("session=")));
+    } finally {
+        globalThis.fetch = originalFetch;
     }
 });

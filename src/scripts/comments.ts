@@ -81,6 +81,9 @@ const commentUi: Record<CommentLocale, Record<string, string>> = {
         authErrorLoginRequired: "请先登录后再关联账号",
         authErrorLinkFailed: "账号关联失败，请稍后重试",
         authErrorTelegramFailed: "Telegram 登录失败，请稍后重试",
+        authLoadFailed: "登录选项加载失败",
+        retryAuth: "重试",
+        retryingAuth: "加载中...",
         dismiss: "关闭",
         setEmail: "设置邮箱",
         editEmail: "修改邮箱",
@@ -161,6 +164,9 @@ const commentUi: Record<CommentLocale, Record<string, string>> = {
         authErrorLoginRequired: "Please sign in before linking an account",
         authErrorLinkFailed: "Failed to link account, please try again",
         authErrorTelegramFailed: "Telegram sign-in failed, please try again",
+        authLoadFailed: "Failed to load sign-in options",
+        retryAuth: "Retry",
+        retryingAuth: "Loading...",
         dismiss: "Dismiss",
         setEmail: "Set email",
         editEmail: "Edit email",
@@ -246,6 +252,7 @@ type CommentSort = "latest" | "oldest";
 
 let currentUser: AuthUser | null = null;
 let authProviders: AuthProviders = { ...DEFAULT_AUTH_PROVIDERS };
+let authFetchFailed = false;
 let activeAuthError: string | null = null;
 let activeTelegramForm: HTMLFormElement | null = null;
 let currentSort: CommentSort = "latest";
@@ -296,10 +303,16 @@ function bindCommentImageFallbacks(container: HTMLElement): void {
 
 // --- Auth helpers ---
 
-async function fetchAuthState(): Promise<{ user: AuthUser | null; providers: AuthProviders }> {
+async function fetchAuthState(): Promise<{
+    user: AuthUser | null;
+    providers: AuthProviders;
+    failed: boolean;
+}> {
     try {
         const res = await fetch("/api/auth/me");
-        if (!res.ok) return { user: null, providers: { ...DEFAULT_AUTH_PROVIDERS } };
+        if (!res.ok) {
+            return { user: null, providers: { ...DEFAULT_AUTH_PROVIDERS }, failed: true };
+        }
         const data = (await res.json()) as {
             user?: AuthUser | null;
             providers?: Partial<AuthProviders>;
@@ -317,9 +330,10 @@ async function fetchAuthState(): Promise<{ user: AuthUser | null; providers: Aut
                 telegram,
                 telegramBotUsername: data.providers?.telegramBotUsername,
             },
+            failed: false,
         };
     } catch {
-        return { user: null, providers: { ...DEFAULT_AUTH_PROVIDERS } };
+        return { user: null, providers: { ...DEFAULT_AUTH_PROVIDERS }, failed: true };
     }
 }
 
@@ -652,6 +666,14 @@ const PROVIDER_ICONS = {
 } as const;
 
 function renderLoginBar(redirect: string): string {
+    if (authFetchFailed) {
+        return `
+        <div class="comment-login-bar comment-login-bar--retry">
+            <span class="comment-login-label">${ct("authLoadFailed")}</span>
+            <button type="button" class="retry-auth-btn comment-login-link">${ct("retryAuth")}</button>
+        </div>`;
+    }
+
     const buttons: string[] = [];
 
     if (authProviders.github) {
@@ -1302,6 +1324,75 @@ function bindEvents(container: HTMLElement, slug: string) {
                 return;
             }
 
+            const retryAuthBtn = target.closest<HTMLButtonElement>(".retry-auth-btn");
+            if (retryAuthBtn) {
+                e.preventDefault();
+                retryAuthBtn.disabled = true;
+                retryAuthBtn.textContent = ct("retryingAuth");
+
+                const mainForm = container.querySelector<HTMLFormElement>(
+                    ".comment-form[data-parent-id='']",
+                );
+                const draft = mainForm
+                    ? {
+                          author:
+                              mainForm.querySelector<HTMLInputElement>("input[name='author']")
+                                  ?.value ?? "",
+                          email:
+                              mainForm.querySelector<HTMLInputElement>("input[name='email']")
+                                  ?.value ?? "",
+                          website:
+                              mainForm.querySelector<HTMLInputElement>("input[name='website']")
+                                  ?.value ?? "",
+                          content:
+                              mainForm.querySelector<HTMLTextAreaElement>(
+                                  "textarea[name='content']",
+                              )?.value ?? "",
+                      }
+                    : null;
+
+                const authState = await fetchAuthState();
+                currentUser = authState.user;
+                authProviders = authState.providers;
+                authFetchFailed = authState.failed;
+
+                if (authState.failed) {
+                    retryAuthBtn.disabled = false;
+                    retryAuthBtn.textContent = ct("retryAuth");
+                    return;
+                }
+
+                await loadComments(container, slug);
+
+                if (draft) {
+                    const nextMainForm = container.querySelector<HTMLFormElement>(
+                        ".comment-form[data-parent-id='']",
+                    );
+                    if (nextMainForm) {
+                        const contentEl = nextMainForm.querySelector<HTMLTextAreaElement>(
+                            "textarea[name='content']",
+                        );
+                        if (contentEl && draft.content) contentEl.value = draft.content;
+                        if (!currentUser) {
+                            const authorEl =
+                                nextMainForm.querySelector<HTMLInputElement>(
+                                    "input[name='author']",
+                                );
+                            const emailEl =
+                                nextMainForm.querySelector<HTMLInputElement>("input[name='email']");
+                            const websiteEl =
+                                nextMainForm.querySelector<HTMLInputElement>(
+                                    "input[name='website']",
+                                );
+                            if (authorEl && draft.author) authorEl.value = draft.author;
+                            if (emailEl && draft.email) emailEl.value = draft.email;
+                            if (websiteEl && draft.website) websiteEl.value = draft.website;
+                        }
+                    }
+                }
+                return;
+            }
+
             const sortBtn = target.closest<HTMLButtonElement>(".comment-sort-btn");
             if (sortBtn) {
                 e.preventDefault();
@@ -1510,9 +1601,11 @@ async function initCommentSection() {
     }
 
     // Fetch auth state and enabled providers before rendering (auth is integrated into the form)
+    authFetchFailed = false;
     const authState = await fetchAuthState();
     currentUser = authState.user;
     authProviders = authState.providers;
+    authFetchFailed = authState.failed;
     bindCommentHashNavigation();
     loadComments(container, slug);
 }

@@ -7,7 +7,7 @@
 import { env } from "cloudflare:workers";
 import { Google, generateCodeVerifier, generateState } from "arctic";
 import type { APIRoute } from "astro";
-import { startOAuthState } from "../../../lib/oauth";
+import { redirectWithCookies, startOAuthState } from "../../../lib/oauth";
 import { jsonResponse } from "../../../lib/utils";
 
 export const prerender = false;
@@ -44,5 +44,5 @@ export const GET: APIRoute = async ({ request }) => {
         "email",
     ]);
 
-    return Response.redirect(authUrl.toString(), 302);
+    return redirectWithCookies(authUrl.toString(), [started.stateCookie]);
 };

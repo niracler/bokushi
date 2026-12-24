@@ -8,7 +8,7 @@
 import { env } from "cloudflare:workers";
 import { GitHub, generateState } from "arctic";
 import type { APIRoute } from "astro";
-import { startOAuthState } from "../../../lib/oauth";
+import { redirectWithCookies, startOAuthState } from "../../../lib/oauth";
 import { jsonResponse } from "../../../lib/utils";
 
 export const prerender = false;
@@ -38,5 +38,5 @@ export const GET: APIRoute = async ({ request }) => {
 
     const authUrl = github.createAuthorizationURL(state, ["read:user"]);
 
-    return Response.redirect(authUrl.toString(), 302);
+    return redirectWithCookies(authUrl.toString(), [started.stateCookie]);
 };

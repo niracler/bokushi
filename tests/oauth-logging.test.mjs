@@ -78,7 +78,8 @@ test("GitHub OAuth does not log the failed database result object", async () => 
 
     globalThis.fetch = async (input) => {
         const url = input instanceof Request ? input.url : String(input);
-        if (url.includes("github.com/login/oauth/access_token")) {
+        const parsed = new URL(url);
+        if (parsed.hostname === "github.com" && parsed.pathname === "/login/oauth/access_token") {
             return Response.json({
                 access_token: "access-token",
                 token_type: "bearer",
@@ -101,6 +102,7 @@ test("GitHub OAuth does not log the failed database result object", async () => 
         const response = await githubCallback({
             request: new Request(
                 "https://example.com/api/auth/github/callback?code=code&state=state",
+                { headers: { Cookie: "oauth_state=state" } },
             ),
         });
 

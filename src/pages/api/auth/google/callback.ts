@@ -9,9 +9,11 @@ import { Google } from "arctic";
 import type { APIRoute } from "astro";
 import {
     buildAuthErrorRedirect,
+    clearOAuthStateCookie,
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
+    redirectWithCookies,
     summarizeOAuthError,
 } from "../../../../lib/oauth";
 import { jsonResponse } from "../../../../lib/utils";
@@ -33,7 +35,7 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     const url = new URL(request.url);
-    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, url);
+    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, request, url);
     if (errorRedirect) return errorRedirect;
 
     const code = url.searchParams.get("code");
@@ -43,9 +45,13 @@ export const GET: APIRoute = async ({ request }) => {
         return jsonResponse({ error: "Missing code or state" }, 400);
     }
 
-    const stateData = await consumeOAuthState(env.SESSIONS, state);
+    const stateData = await consumeOAuthState(env.SESSIONS, request, state);
     if (!stateData?.codeVerifier) {
-        return jsonResponse({ error: "Invalid or expired state" }, 400);
+        return jsonResponse(
+            { error: "Invalid or expired state" },
+            400,
+            stateData ? { "Set-Cookie": clearOAuthStateCookie() } : {},
+        );
     }
 
     const google = new Google(
@@ -60,9 +66,9 @@ export const GET: APIRoute = async ({ request }) => {
         accessToken = tokens.accessToken();
     } catch (error) {
         console.error("Google token exchange failed", summarizeOAuthError(error));
-        return Response.redirect(
+        return redirectWithCookies(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
-            302,
+            [clearOAuthStateCookie()],
         );
     }
 
@@ -73,24 +79,24 @@ export const GET: APIRoute = async ({ request }) => {
         });
         if (!res.ok) {
             console.error("Google userinfo fetch failed", { status: res.status });
-            return Response.redirect(
+            return redirectWithCookies(
                 buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "google_api_failed"),
-                302,
+                [clearOAuthStateCookie()],
             );
         }
         userInfo = (await res.json()) as GoogleUserInfo;
         if (!userInfo.sub) {
             console.error("Google userinfo missing subject");
-            return Response.redirect(
+            return redirectWithCookies(
                 buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "google_api_failed"),
-                302,
+                [clearOAuthStateCookie()],
             );
         }
     } catch (error) {
         console.error("Google userinfo fetch failed", summarizeOAuthError(error));
-        return Response.redirect(
+        return redirectWithCookies(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "google_api_failed"),
-            302,
+            [clearOAuthStateCookie()],
         );
     }
 

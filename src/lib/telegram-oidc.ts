@@ -310,19 +310,17 @@ export async function verifyTelegramIdToken(
         throw new Error("ID token issued in the future");
     }
 
-    let userId = "";
-    if (typeof payload.id === "number" && Number.isFinite(payload.id)) {
-        userId = String(payload.id);
-    } else if (typeof payload.id === "string" && payload.id.trim()) {
-        userId = payload.id.trim();
-    } else if (typeof payload.sub === "string" && payload.sub.trim()) {
-        userId = payload.sub.trim();
-    } else if (typeof payload.sub === "number" && Number.isFinite(payload.sub)) {
-        userId = String(payload.sub);
+    if (typeof payload.sub !== "string" || !payload.sub.trim()) {
+        throw new Error("ID token missing sub claim");
     }
 
-    if (!userId) {
-        throw new Error("ID token missing user identifier");
+    let userId = "";
+    if (typeof payload.id === "number" && Number.isSafeInteger(payload.id) && payload.id > 0) {
+        userId = String(payload.id);
+    } else if (typeof payload.id === "string" && /^[1-9]\d*$/.test(payload.id)) {
+        userId = payload.id;
+    } else {
+        throw new Error("ID token missing valid numeric Telegram user id");
     }
 
     const name =

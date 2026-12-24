@@ -8,7 +8,7 @@
 import { env } from "cloudflare:workers";
 import { generateCodeVerifier, generateState } from "arctic";
 import type { APIRoute } from "astro";
-import { startOAuthState } from "../../../lib/oauth";
+import { redirectWithCookies, startOAuthState } from "../../../lib/oauth";
 import { createTelegramAuthorizationURL } from "../../../lib/telegram-oidc";
 import { jsonResponse } from "../../../lib/utils";
 
@@ -46,5 +46,5 @@ export const GET: APIRoute = async ({ request }) => {
         codeVerifier,
     });
 
-    return Response.redirect(authUrl.toString(), 302);
+    return redirectWithCookies(authUrl.toString(), [started.stateCookie]);
 };

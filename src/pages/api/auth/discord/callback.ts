@@ -10,9 +10,11 @@ import type { APIRoute } from "astro";
 import {
     buildAuthErrorRedirect,
     buildDiscordAvatarUrl,
+    clearOAuthStateCookie,
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
+    redirectWithCookies,
     summarizeOAuthError,
 } from "../../../../lib/oauth";
 import { jsonResponse } from "../../../../lib/utils";
@@ -35,7 +37,7 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     const url = new URL(request.url);
-    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, url);
+    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, request, url);
     if (errorRedirect) return errorRedirect;
 
     const code = url.searchParams.get("code");
@@ -45,9 +47,13 @@ export const GET: APIRoute = async ({ request }) => {
         return jsonResponse({ error: "Missing code or state" }, 400);
     }
 
-    const stateData = await consumeOAuthState(env.SESSIONS, state);
+    const stateData = await consumeOAuthState(env.SESSIONS, request, state);
     if (!stateData?.codeVerifier) {
-        return jsonResponse({ error: "Invalid or expired state" }, 400);
+        return jsonResponse(
+            { error: "Invalid or expired state" },
+            400,
+            stateData ? { "Set-Cookie": clearOAuthStateCookie() } : {},
+        );
     }
 
     const discord = new Discord(
@@ -62,9 +68,9 @@ export const GET: APIRoute = async ({ request }) => {
         accessToken = tokens.accessToken();
     } catch (error) {
         console.error("Discord token exchange failed", summarizeOAuthError(error));
-        return Response.redirect(
+        return redirectWithCookies(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
-            302,
+            [clearOAuthStateCookie()],
         );
     }
 
@@ -78,24 +84,24 @@ export const GET: APIRoute = async ({ request }) => {
         });
         if (!res.ok) {
             console.error("Discord user fetch failed", { status: res.status });
-            return Response.redirect(
+            return redirectWithCookies(
                 buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
-                302,
+                [clearOAuthStateCookie()],
             );
         }
         discordUser = (await res.json()) as DiscordUser;
         if (!discordUser.id || !discordUser.username) {
             console.error("Discord user response missing required fields");
-            return Response.redirect(
+            return redirectWithCookies(
                 buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
-                302,
+                [clearOAuthStateCookie()],
             );
         }
     } catch (error) {
         console.error("Discord user fetch failed", summarizeOAuthError(error));
-        return Response.redirect(
+        return redirectWithCookies(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "discord_api_failed"),
-            302,
+            [clearOAuthStateCookie()],
         );
     }
 

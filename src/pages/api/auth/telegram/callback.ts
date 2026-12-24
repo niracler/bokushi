@@ -10,9 +10,11 @@ import type { APIRoute } from "astro";
 import { createSession, type TelegramAuthData, verifyTelegramAuth } from "../../../../lib/auth";
 import {
     buildAuthErrorRedirect,
+    clearOAuthStateCookie,
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
+    redirectWithCookies,
     summarizeOAuthError,
     upsertOAuthUser,
 } from "../../../../lib/oauth";
@@ -36,7 +38,7 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     const url = new URL(request.url);
-    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, url);
+    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, request, url);
     if (errorRedirect) return errorRedirect;
 
     const code = url.searchParams.get("code");
@@ -46,9 +48,13 @@ export const GET: APIRoute = async ({ request }) => {
         return jsonResponse({ error: "Missing code or state" }, 400);
     }
 
-    const stateData = await consumeOAuthState(env.SESSIONS, state);
+    const stateData = await consumeOAuthState(env.SESSIONS, request, state);
     if (!stateData?.codeVerifier) {
-        return jsonResponse({ error: "Invalid or expired state" }, 400);
+        return jsonResponse(
+            { error: "Invalid or expired state" },
+            400,
+            stateData ? { "Set-Cookie": clearOAuthStateCookie() } : {},
+        );
     }
 
     let idToken: string;
@@ -63,9 +69,9 @@ export const GET: APIRoute = async ({ request }) => {
         idToken = tokens.idToken;
     } catch (error) {
         console.error("Telegram token exchange failed", summarizeOAuthError(error));
-        return Response.redirect(
+        return redirectWithCookies(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
-            302,
+            [clearOAuthStateCookie()],
         );
     }
 
@@ -74,9 +80,9 @@ export const GET: APIRoute = async ({ request }) => {
         claims = await verifyTelegramIdToken(idToken, env.TELEGRAM_CLIENT_ID);
     } catch (error) {
         console.error("Telegram ID token verification failed", summarizeOAuthError(error));
-        return Response.redirect(
+        return redirectWithCookies(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "invalid_id_token"),
-            302,
+            [clearOAuthStateCookie()],
         );
     }
 

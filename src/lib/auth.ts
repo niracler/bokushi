@@ -113,7 +113,7 @@ export interface TelegramAuthData {
 /**
  * Constant-time string comparison to prevent timing attacks.
  */
-function timingSafeEqual(a: string, b: string): boolean {
+export function timingSafeEqual(a: string, b: string): boolean {
     if (a.length !== b.length) return false;
     const encoder = new TextEncoder();
     const bufA = encoder.encode(a);
@@ -181,7 +181,7 @@ export async function verifyTelegramAuth(
 
 // --- Helpers ---
 
-function parseCookie(request: Request, name: string): string | null {
+export function parseCookie(request: Request, name: string): string | null {
     const header = request.headers.get("Cookie");
     if (!header) return null;
     const match = header.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));

@@ -10,9 +10,11 @@ import { GitHub } from "arctic";
 import type { APIRoute } from "astro";
 import {
     buildAuthErrorRedirect,
+    clearOAuthStateCookie,
     completeOAuthCallback,
     consumeOAuthState,
     handleOAuthErrorCallback,
+    redirectWithCookies,
     summarizeOAuthError,
 } from "../../../../lib/oauth";
 import { jsonResponse } from "../../../../lib/utils";
@@ -32,7 +34,7 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     const url = new URL(request.url);
-    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, url);
+    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, request, url);
     if (errorRedirect) return errorRedirect;
 
     const code = url.searchParams.get("code");
@@ -42,7 +44,7 @@ export const GET: APIRoute = async ({ request }) => {
         return jsonResponse({ error: "Missing code or state" }, 400);
     }
 
-    const stateData = await consumeOAuthState(env.SESSIONS, state);
+    const stateData = await consumeOAuthState(env.SESSIONS, request, state);
     if (!stateData) {
         return jsonResponse({ error: "Invalid or expired state" }, 400);
     }
@@ -59,9 +61,9 @@ export const GET: APIRoute = async ({ request }) => {
         accessToken = tokens.accessToken();
     } catch (error) {
         console.error("GitHub token exchange failed", summarizeOAuthError(error));
-        return Response.redirect(
+        return redirectWithCookies(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
-            302,
+            [clearOAuthStateCookie()],
         );
     }
 
@@ -72,17 +74,17 @@ export const GET: APIRoute = async ({ request }) => {
         });
         if (!res.ok) {
             console.error("GitHub user fetch failed", { status: res.status });
-            return Response.redirect(
+            return redirectWithCookies(
                 buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "github_api_failed"),
-                302,
+                [clearOAuthStateCookie()],
             );
         }
         ghUser = (await res.json()) as GitHubUser;
     } catch (error) {
         console.error("GitHub user fetch failed", summarizeOAuthError(error));
-        return Response.redirect(
+        return redirectWithCookies(
             buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "github_api_failed"),
-            302,
+            [clearOAuthStateCookie()],
         );
     }
 
