@@ -1,0 +1,310 @@
+---
+import { getCollection } from "astro:content";
+import Page from "../layouts/Page.astro";
+import { extractDescription } from "../utils/extractDescription";
+import { parsePostId, postUrl } from "../utils/i18n";
+import { serializeJsonForHtml } from "../utils/serializeJsonForHtml";
+
+export const prerender = true;
+
+const [blogPosts, monthlyPosts, tilPosts] = await Promise.all([
+    getCollection("blog"),
+    getCollection("monthly"),
+    getCollection("til"),
+]);
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const blogHref = `${base}/blog`;
+
+const posts = [...blogPosts, ...monthlyPosts, ...tilPosts]
+    .filter((post) => !post.data.hidden && parsePostId(post.id).locale === "zh")
+    .sort((a, b) => {
+        const dateDiff = b.data.pubDate.valueOf() - a.data.pubDate.valueOf();
+        if (dateDiff !== 0) return dateDiff;
+        return parsePostId(a.id).slug.localeCompare(parsePostId(b.id).slug);
+    })
+    .map((post) => ({
+        url: `${base}${postUrl(post.id)}`,
+        title: post.data.title,
+        description:
+            post.data.description?.trim() ||
+            (post.body ? extractDescription(post.body, 80, "") : ""),
+    }));
+
+const SAMPLE_COUNT = 6;
+const samplePosts =
+    posts.length <= SAMPLE_COUNT
+        ? posts
+        : Array.from({ length: SAMPLE_COUNT }, (_, idx) => {
+              const step = (posts.length - 1) / (SAMPLE_COUNT - 1);
+              return posts[Math.round(idx * step)];
+          });
+
+const serializedPosts = serializeJsonForHtml(posts);
+---
+
+<Page
+    frontmatter={{
+        title: "随机一篇",
+        description: "从全部中文文章里随机挑选一篇，带去看看。",
+    }}
+>
+    <section class="random-page" aria-live="polite">
+        <div class="random-card surface-card surface-card--soft">
+            <span class="eyebrow">随机漫游</span>
+            <h1 class="random-card__title">正在为你挑一篇文章…</h1>
+            <p class="random-card__desc">
+                如果页面没有自动跳转，可以点击下方按钮重新挑选。
+            </p>
+            <p class="random-card__picked" data-random-picked hidden>
+                <a class="underline-link focus-accent" data-random-target href={blogHref}></a>
+            </p>
+            <div class="random-card__actions">
+                <button
+                    type="button"
+                    class="random-btn random-btn--primary focus-accent"
+                    data-random-reroll
+                >
+                    换一篇
+                </button>
+                <a href={blogHref} class="random-btn random-btn--secondary focus-accent">
+                    返回文章列表
+                </a>
+            </div>
+        </div>
+
+        <noscript>
+            <div class="random-sample">
+                <p class="random-sample__hint">
+                    当前未启用脚本，可以从下面任选一篇开始读：
+                </p>
+                <ul class="random-sample__list">
+                    {samplePosts.map((post) => (
+                        <li>
+                            <a
+                                href={post.url}
+                                class="random-sample__card surface-card surface-card--flat surface-card--compact surface-card--hover-border focus-accent"
+                            >
+                                <span class="random-sample__title">{post.title}</span>
+                                {post.description && (
+                                    <span class="random-sample__desc">{post.description}</span>
+                                )}
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </noscript>
+    </section>
+
+    <script
+        is:inline
+        id="random-posts-data"
+        type="application/json"
+        set:html={serializedPosts}
+    />
+    <script is:inline>
+        (function () {
+            var STORAGE_KEY = "bokushi:last-random";
+            var dataEl = document.getElementById("random-posts-data");
+            if (!dataEl) return;
+
+            var posts = [];
+            try {
+                var parsed = JSON.parse(dataEl.textContent || "[]");
+                if (Array.isArray(parsed)) {
+                    posts = parsed;
+                }
+            } catch {
+                return;
+            }
+
+            if (posts.length === 0) return;
+
+            function readLastRandom() {
+                try {
+                    return window.sessionStorage.getItem(STORAGE_KEY);
+                } catch {
+                    return null;
+                }
+            }
+
+            function writeLastRandom(url) {
+                try {
+                    window.sessionStorage.setItem(STORAGE_KEY, url);
+                } catch {
+                    // Ignore storage failures in restricted browsing contexts.
+                }
+            }
+
+            function pickPost() {
+                var lastUrl = readLastRandom();
+                var pool =
+                    posts.length > 1 && lastUrl
+                        ? posts.filter(function (post) {
+                              return post && typeof post.url === "string" && post.url !== lastUrl;
+                          })
+                        : posts;
+                if (pool.length === 0) pool = posts;
+                return pool[Math.floor(Math.random() * pool.length)];
+            }
+
+            function navigateToRandom() {
+                var chosen = pickPost();
+                if (!chosen || typeof chosen.url !== "string") return;
+
+                writeLastRandom(chosen.url);
+
+                var pickedEl = document.querySelector("[data-random-picked]");
+                var targetEl = document.querySelector("[data-random-target]");
+                if (pickedEl && targetEl && chosen.title) {
+                    targetEl.textContent = chosen.title;
+                    targetEl.setAttribute("href", chosen.url);
+                    pickedEl.removeAttribute("hidden");
+                }
+
+                window.location.replace(chosen.url);
+            }
+
+            var rerollBtn = document.querySelector("[data-random-reroll]");
+            if (rerollBtn) {
+                rerollBtn.addEventListener("click", navigateToRandom);
+            }
+
+            navigateToRandom();
+        })();
+    </script>
+</Page>
+
+<style>
+    .random-page {
+        display: grid;
+        gap: var(--space-8);
+        max-width: 42rem;
+        margin-inline: auto;
+        padding-block: var(--space-8);
+    }
+
+    .random-card {
+        display: grid;
+        gap: var(--space-4);
+        justify-items: center;
+        text-align: center;
+        padding: var(--space-8) var(--space-6);
+    }
+
+    .random-card__title {
+        margin: 0;
+        font-size: var(--font-size-2xl);
+        font-weight: 700;
+        line-height: var(--line-height-tight);
+        color: var(--color-text-primary);
+    }
+
+    .random-card__desc {
+        margin: 0;
+        max-width: 36ch;
+        font-size: var(--font-size-sm);
+        color: var(--color-text-muted);
+    }
+
+    .random-card__picked {
+        margin: 0;
+        font-size: var(--font-size-base);
+        font-weight: 600;
+    }
+
+    .random-card__actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--space-3);
+        margin-top: var(--space-2);
+    }
+
+    .random-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: var(--space-2) var(--space-5);
+        border-radius: var(--radius-full);
+        border: 1px solid var(--color-border-soft);
+        font-family: inherit;
+        font-size: var(--font-size-sm);
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+            color var(--transition-base),
+            border-color var(--transition-base),
+            background-color var(--transition-base);
+    }
+
+    .random-btn--primary {
+        background: var(--color-accent);
+        border-color: var(--color-accent);
+        color: var(--color-text-inverse);
+    }
+
+    .random-btn--primary:hover {
+        background: var(--color-accent-dark);
+        border-color: var(--color-accent-dark);
+        color: var(--color-text-inverse);
+    }
+
+    .random-btn--secondary {
+        background: var(--color-bg-surface);
+        color: var(--color-text-secondary);
+    }
+
+    .random-btn--secondary:hover {
+        border-color: var(--color-accent);
+        background: var(--color-accent-tint-6);
+        color: var(--color-accent);
+    }
+
+    .random-sample {
+        display: grid;
+        gap: var(--space-4);
+    }
+
+    .random-sample__hint {
+        margin: 0;
+        font-size: var(--font-size-sm);
+        color: var(--color-text-muted);
+    }
+
+    .random-sample__list {
+        display: grid;
+        gap: var(--space-3);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .random-sample__card {
+        display: grid;
+        gap: var(--space-1);
+        padding: var(--space-4);
+        text-decoration: none;
+        color: inherit;
+    }
+
+    .random-sample__title {
+        font-size: var(--font-size-base);
+        font-weight: 600;
+        line-height: var(--line-height-tight);
+        color: var(--color-text-primary);
+        transition: color var(--transition-base);
+    }
+
+    .random-sample__card:hover .random-sample__title {
+        color: var(--color-accent);
+    }
+
+    .random-sample__desc {
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-compact);
+        color: var(--color-text-muted);
+    }
+</style>
