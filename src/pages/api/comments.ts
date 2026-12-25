@@ -8,6 +8,7 @@
 import { env } from "cloudflare:workers";
 import type { APIRoute } from "astro";
 import { getSessionUser } from "../../lib/auth";
+import { checkAnonymousCommentRateLimit } from "../../lib/comment-rate-limit";
 import { notifyCommentReply } from "../../lib/email-notify";
 import { notifyNewComment } from "../../lib/telegram-notify";
 import {
@@ -385,6 +386,20 @@ export const POST: APIRoute = async ({ request, locals }) => {
         const now = new Date().toISOString();
         // Only hash IP for anonymous users; authenticated users are identified by user_id
         const ipHash = userId ? null : await hashIP(getClientIP(request));
+
+        // Rate-limit anonymous submissions only; logged-in users and admins bypass
+        if (!sessionUser && ipHash) {
+            const rateLimit = await checkAnonymousCommentRateLimit(env.SESSIONS, ipHash);
+            if (!rateLimit.allowed) {
+                return jsonResponse(
+                    {
+                        error: `Too many comments. Please try again in ${rateLimit.retryAfterSeconds} seconds.`,
+                    },
+                    429,
+                    { "Retry-After": String(rateLimit.retryAfterSeconds) },
+                );
+            }
+        }
 
         await db
             .prepare(
