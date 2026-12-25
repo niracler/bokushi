@@ -1,0 +1,128 @@
+diff --git a/lib/esm/index.js b/lib/esm/index.js
+index ea6c7f0..ba1844b 100644
+--- a/lib/esm/index.js
++++ b/lib/esm/index.js
+@@ -1,11 +1,13 @@
+ import { parse, SelectorType, isTraversal } from "css-what";
+ import { _compileToken as compileToken, prepareContext, } from "css-select";
++import { isTag } from "domhandler";
+ import * as DomUtils from "domutils";
+ import * as boolbase from "boolbase";
+ import { getDocumentRoot, groupSelectors } from "./helpers.js";
+ import { isFilter, getLimit, } from "./positionals.js";
+ // Re-export pseudo extension points
+ export { filters, pseudos, aliases } from "css-select";
++const defaultAdapter = { ...DomUtils, isTag };
+ const UNIVERSAL_SELECTOR = {
+     type: SelectorType.Universal,
+     namespace: null,
+@@ -82,7 +84,7 @@ function filterParsed(selector, elements, options) {
+     for (let i = 0; i < filteredSelectors.length && (found === null || found === void 0 ? void 0 : found.size) !== elements.length; i++) {
+         const filteredSelector = filteredSelectors[i];
+         const missing = found
+-            ? elements.filter((e) => DomUtils.isTag(e) && !found.has(e))
++            ? elements.filter((e) => isTag(e) && !found.has(e))
+             : elements;
+         if (missing.length === 0)
+             break;
+@@ -170,9 +172,9 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+      * pseudo.
+      */
+     const elemsNoLimit = sub.length === 0 && !Array.isArray(root)
+-        ? DomUtils.getChildren(root).filter(DomUtils.isTag)
++        ? DomUtils.getChildren(root).filter(isTag)
+         : sub.length === 0
+-            ? (Array.isArray(root) ? root : [root]).filter(DomUtils.isTag)
++            ? (Array.isArray(root) ? root : [root]).filter(isTag)
+             : queryForSelector || sub.some(isTraversal)
+                 ? findElements(root, [sub], options, limit)
+                 : filterElements(root, [sub], options);
+@@ -189,7 +191,7 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+             if (type === SelectorType.Sibling ||
+                 type === SelectorType.Adjacent) {
+                 // If we have a sibling traversal, we need to also look at the siblings.
+-                result = prepareContext(result, DomUtils, true);
++                result = prepareContext(result, defaultAdapter, true);
+             }
+             // Avoid a traversal-first selector error.
+             remainingSelector.unshift(UNIVERSAL_SELECTOR);
+@@ -228,11 +230,11 @@ function findElements(root, sel, options, limit) {
+     return find(root, query, limit);
+ }
+ function find(root, query, limit = Infinity) {
+-    const elems = prepareContext(root, DomUtils, query.shouldTestNextSiblings);
+-    return DomUtils.find((node) => DomUtils.isTag(node) && query(node), elems, true, limit);
++    const elems = prepareContext(root, defaultAdapter, query.shouldTestNextSiblings);
++    return DomUtils.find((node) => isTag(node) && query(node), elems, true, limit);
+ }
+ function filterElements(elements, sel, options) {
+-    const els = (Array.isArray(elements) ? elements : [elements]).filter(DomUtils.isTag);
++    const els = (Array.isArray(elements) ? elements : [elements]).filter(isTag);
+     if (els.length === 0)
+         return els;
+     const query = compileToken(sel, options);
+diff --git a/lib/index.js b/lib/index.js
+index 9366d71..505eb80 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -46,6 +46,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.select = exports.filter = exports.some = exports.is = exports.aliases = exports.pseudos = exports.filters = void 0;
+ var css_what_1 = require("css-what");
+ var css_select_1 = require("css-select");
++var domhandler_1 = require("domhandler");
+ var DomUtils = __importStar(require("domutils"));
+ var boolbase = __importStar(require("boolbase"));
+ var helpers_js_1 = require("./helpers.js");
+@@ -55,6 +56,7 @@ var css_select_2 = require("css-select");
+ Object.defineProperty(exports, "filters", { enumerable: true, get: function () { return css_select_2.filters; } });
+ Object.defineProperty(exports, "pseudos", { enumerable: true, get: function () { return css_select_2.pseudos; } });
+ Object.defineProperty(exports, "aliases", { enumerable: true, get: function () { return css_select_2.aliases; } });
++var defaultAdapter = Object.assign({}, DomUtils, { isTag: domhandler_1.isTag });
+ var UNIVERSAL_SELECTOR = {
+     type: css_what_1.SelectorType.Universal,
+     namespace: null,
+@@ -137,7 +139,7 @@ function filterParsed(selector, elements, options) {
+     for (var i = 0; i < filteredSelectors.length && (found === null || found === void 0 ? void 0 : found.size) !== elements.length; i++) {
+         var filteredSelector = filteredSelectors[i];
+         var missing = found
+-            ? elements.filter(function (e) { return DomUtils.isTag(e) && !found.has(e); })
++            ? elements.filter(function (e) { return domhandler_1.isTag(e) && !found.has(e); })
+             : elements;
+         if (missing.length === 0)
+             break;
+@@ -232,9 +234,9 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+      * pseudo.
+      */
+     var elemsNoLimit = sub.length === 0 && !Array.isArray(root)
+-        ? DomUtils.getChildren(root).filter(DomUtils.isTag)
++        ? DomUtils.getChildren(root).filter(domhandler_1.isTag)
+         : sub.length === 0
+-            ? (Array.isArray(root) ? root : [root]).filter(DomUtils.isTag)
++            ? (Array.isArray(root) ? root : [root]).filter(domhandler_1.isTag)
+             : queryForSelector || sub.some(css_what_1.isTraversal)
+                 ? findElements(root, [sub], options, limit)
+                 : filterElements(root, [sub], options);
+@@ -251,7 +253,7 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+             if (type === css_what_1.SelectorType.Sibling ||
+                 type === css_what_1.SelectorType.Adjacent) {
+                 // If we have a sibling traversal, we need to also look at the siblings.
+-                result = (0, css_select_1.prepareContext)(result, DomUtils, true);
++                result = (0, css_select_1.prepareContext)(result, defaultAdapter, true);
+             }
+             // Avoid a traversal-first selector error.
+             remainingSelector.unshift(UNIVERSAL_SELECTOR);
+@@ -289,11 +291,11 @@ function findElements(root, sel, options, limit) {
+ }
+ function find(root, query, limit) {
+     if (limit === void 0) { limit = Infinity; }
+-    var elems = (0, css_select_1.prepareContext)(root, DomUtils, query.shouldTestNextSiblings);
+-    return DomUtils.find(function (node) { return DomUtils.isTag(node) && query(node); }, elems, true, limit);
++    var elems = (0, css_select_1.prepareContext)(root, defaultAdapter, query.shouldTestNextSiblings);
++    return DomUtils.find(function (node) { return domhandler_1.isTag(node) && query(node); }, elems, true, limit);
+ }
+ function filterElements(elements, sel, options) {
+-    var els = (Array.isArray(elements) ? elements : [elements]).filter(DomUtils.isTag);
++    var els = (Array.isArray(elements) ? elements : [elements]).filter(domhandler_1.isTag);
+     if (els.length === 0)
+         return els;
+     var query = (0, css_select_1._compileToken)(sel, options);
