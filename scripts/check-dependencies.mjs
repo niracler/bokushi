@@ -12,18 +12,26 @@ export function isDependencyControlFile(file) {
     return dependencyControlFiles.has(file);
 }
 
-export function buildCheckCommands(mode, stagedFiles) {
+export function buildCheckCommands(mode, changedFiles) {
     const commands = [["exec", "knip", "--dependencies"]];
 
     if (mode === "ci") {
         return [...commands, ["dedupe", "--check"], ["audit", "--audit-level=moderate"]];
     }
 
+    if (mode === "pr") {
+        if (changedFiles == null || changedFiles.some(isDependencyControlFile)) {
+            commands.push(["dedupe", "--check"], ["audit", "--audit-level=moderate"]);
+        }
+
+        return commands;
+    }
+
     if (mode !== "commit") {
         throw new Error(`Unsupported dependency check mode: ${mode}`);
     }
 
-    if (stagedFiles.some(isDependencyControlFile)) {
+    if ((changedFiles ?? []).some(isDependencyControlFile)) {
         commands.push(["dedupe", "--check"], ["audit", "--audit-level=high"]);
     }
 
@@ -36,6 +44,45 @@ export function getStagedFiles(exec = execFileSync) {
     })
         .split("\n")
         .filter(Boolean);
+}
+
+export function resolvePrBaseRef(argv = process.argv.slice(3), env = process.env) {
+    for (let i = 0; i < argv.length; i += 1) {
+        const arg = argv[i];
+        if (arg === "--base" && argv[i + 1]) {
+            return argv[i + 1].trim() || null;
+        }
+        if (arg.startsWith("--base=")) {
+            return arg.slice("--base=".length).trim() || null;
+        }
+        if (!arg.startsWith("-")) {
+            return arg.trim() || null;
+        }
+    }
+
+    return env.DEPENDENCY_CHECK_BASE_REF?.trim() || null;
+}
+
+export function getChangedFilesSinceBase(baseRef, exec = execFileSync) {
+    const trimmedBase = baseRef?.trim();
+    if (!trimmedBase || trimmedBase.startsWith("-")) {
+        return null;
+    }
+
+    try {
+        return exec(
+            "git",
+            ["diff", "--name-only", "--diff-filter=ACMRD", `${trimmedBase}...HEAD`],
+            {
+                encoding: "utf8",
+                stdio: ["ignore", "pipe", "pipe"],
+            },
+        )
+            .split("\n")
+            .filter(Boolean);
+    } catch {
+        return null;
+    }
 }
 
 export function resolvePnpmCommand(npmExecPath) {
@@ -59,9 +106,24 @@ function runPnpm(args) {
 
 function main() {
     const mode = process.argv[2] ?? "commit";
-    const stagedFiles = mode === "commit" ? getStagedFiles() : [];
+    let changedFiles = [];
 
-    for (const args of buildCheckCommands(mode, stagedFiles)) {
+    if (mode === "commit") {
+        changedFiles = getStagedFiles();
+    } else if (mode === "pr") {
+        const baseRef = resolvePrBaseRef(process.argv.slice(3), process.env);
+        changedFiles = getChangedFilesSinceBase(baseRef);
+
+        if (changedFiles === null) {
+            console.warn("Could not resolve PR base ref; falling back to full dependency audit.");
+        } else if (!changedFiles.some(isDependencyControlFile)) {
+            console.log(
+                `No dependency control files changed against ${baseRef}; skipping pnpm dedupe and pnpm audit.`,
+            );
+        }
+    }
+
+    for (const args of buildCheckCommands(mode, changedFiles)) {
         runPnpm(args);
     }
 }

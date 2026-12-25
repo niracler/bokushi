@@ -1,0 +1,119 @@
+---
+import Page from "../layouts/Page.astro";
+
+export const prerender = true;
+
+const frontmatter = {
+    title: "隐私说明",
+    description: "博物志的隐私与数据使用说明：评论信息、反垃圾限流、访问统计与删除方式。",
+};
+---
+
+<Page frontmatter={frontmatter}>
+    <article class="privacy-page mx-auto w-full max-w-[46rem]">
+        <header class="privacy-header">
+            <span class="eyebrow">Privacy</span>
+            <h1>隐私说明</h1>
+            <p class="privacy-lead text-secondary">
+                这是 Niracler 的个人博客，托管在 Cloudflare Workers 上。除了维持评论互动和了解基本访问情况所必需的数据外，本站不投放广告，也不做跨站追踪。
+            </p>
+        </header>
+
+        <section class="surface-card surface-card--soft surface-card--hover-none privacy-summary">
+            <p>
+                <strong>原则很简单：</strong>只收集实现功能所需的最小数据，不在页面公开你的邮箱或原始 IP，也不向第三方出售或共享任何信息。
+            </p>
+        </section>
+
+        <section class="privacy-section">
+            <h2>评论与登录信息</h2>
+            <ul>
+                <li>
+                    <strong>第三方登录（OAuth）：</strong>使用 GitHub、Google、Discord 或 Telegram 登录评论时，本站仅保存公开名称、头像地址与平台账号标识，用于展示作者信息并维持登录会话（有效期 30 天的 <code>HttpOnly</code> Cookie）。若平台返回已验证邮箱，或你主动填写邮箱，该邮箱仅用于发送评论回复通知，不会对外公开。
+                </li>
+                <li>
+                    <strong>匿名评论：</strong>匿名留言时，你填写的署名、网站地址（可选）与评论内容会公开显示；可选邮箱仅用于生成 Gravatar 头像哈希与发送回复通知，不会在页面展示。
+                </li>
+            </ul>
+        </section>
+
+        <section class="privacy-section">
+            <h2>匿名防刷与 IP 哈希</h2>
+            <p>
+                为防止匿名评论被批量刷屏，提交匿名评论时会对来源 IP 做单向 <code>SHA-256</code> 哈希处理，不保存原始 IP 地址。
+            </p>
+            <p>
+                该哈希值随匿名评论记录保存在 Cloudflare D1 数据库中，用于按滑动时间窗口限制短时高频提交及反垃圾核查；已登录用户不记录 IP 哈希，也不受匿名限流约束。
+            </p>
+        </section>
+
+        <section class="privacy-section">
+            <h2>访问统计与本地偏好</h2>
+            <ul>
+                <li>
+                    <strong>访问统计：</strong>本站使用 Cloudflare Web Analytics 了解页面浏览情况，不依赖跨站追踪 Cookie，也不收集可识别个人身份的信息。
+                </li>
+                <li>
+                    <strong>本地存储：</strong>浅色或深色主题偏好以及评论草稿仅保存在你的浏览器 <code>localStorage</code> 中，不会上传到服务器。
+                </li>
+            </ul>
+        </section>
+
+        <section class="privacy-section">
+            <h2>查看与删除数据</h2>
+            <p>
+                如果你希望修改或删除自己留下的评论、已绑定的登录账号信息或通知邮箱，可以发送邮件到{" "}
+                <a href="mailto:i@niracler.com" class="underline-link">i@niracler.com</a>，说明对应文章与评论署名，我会在核实后尽快清理。
+            </p>
+        </section>
+    </article>
+</Page>
+
+<style>
+    .privacy-page {
+        display: grid;
+        gap: var(--space-8);
+    }
+
+    .privacy-header {
+        display: grid;
+        gap: var(--space-3);
+        padding-bottom: var(--space-6);
+        border-bottom: 1px solid var(--color-border-subtle);
+    }
+
+    .privacy-header h1 {
+        margin: 0;
+    }
+
+    .privacy-lead {
+        margin: 0;
+        color: var(--color-text-secondary);
+    }
+
+    .privacy-summary {
+        padding: var(--space-5) var(--space-6);
+    }
+
+    .privacy-summary p {
+        margin: 0;
+        color: var(--color-text-secondary);
+    }
+
+    .privacy-section {
+        display: grid;
+        gap: var(--space-3);
+    }
+
+    .privacy-section h2 {
+        margin: 0;
+        font-size: var(--font-size-xl);
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+
+    .privacy-section p,
+    .privacy-section ul {
+        margin: 0;
+    }
+</style>
