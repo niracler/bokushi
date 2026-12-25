@@ -12,9 +12,10 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 let cardIndex = 0;
 const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
     ...category,
-    items: category.items.map((entry) => ({
+    items: category.items.map((entry, itemIndex) => ({
         entry,
         isPriority: cardIndex++ < 2,
+        isFeatured: category.id === "specials" && itemIndex === 0,
     })),
 }));
 ---
@@ -67,30 +68,48 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
                             <p class="works-section-desc">{category.description}</p>
                         </div>
 
-                        <div class="works-grid">
-                            {category.items.map(({ entry, isPriority }) => {
+                        <div
+                            class:list={[
+                                "works-grid",
+                                category.id === "opensource" && "works-grid--three",
+                            ]}
+                            data-category-grid={category.id}
+                        >
+                            {category.items.map(({ entry, isPriority, isFeatured }) => {
                                 const isExternal = entry.kind === "external";
                                 const href = resolveHref(entry);
                                 return (
                                     <article
-                                        class="surface-card surface-card--hover-border works-card"
+                                        class:list={[
+                                            "surface-card surface-card--hover-border works-card",
+                                            isFeatured && "works-card--featured",
+                                        ]}
                                         data-link-kind={entry.kind}
+                                        data-work-id={entry.id}
                                     >
                                         <div class="works-card-media">
-                                            <img
-                                                src={resolveAsset(entry.preview)}
-                                                alt={entry.previewAlt}
-                                                width="1200"
-                                                height="750"
-                                                loading={isPriority ? "eager" : "lazy"}
-                                                fetchpriority={isPriority ? "high" : undefined}
-                                                decoding="async"
-                                                data-lightbox-skip
-                                                class="works-card-image"
-                                            />
+                                            <div class="works-card-frame">
+                                                <img
+                                                    src={resolveAsset(entry.preview)}
+                                                    alt={entry.previewAlt}
+                                                    width="1200"
+                                                    height="750"
+                                                    loading={isPriority ? "eager" : "lazy"}
+                                                    fetchpriority={isPriority ? "high" : undefined}
+                                                    decoding="async"
+                                                    data-lightbox-skip
+                                                    class="works-card-image"
+                                                />
+                                            </div>
                                         </div>
 
                                         <div class="works-card-body">
+                                            {isFeatured && (
+                                                <span class="eyebrow works-featured-eyebrow">
+                                                    精选专题
+                                                </span>
+                                            )}
+
                                             <div class="works-card-head">
                                                 <h3 class="works-card-title">
                                                     <a
@@ -120,12 +139,6 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
                                             </div>
 
                                             <p class="works-card-desc">{entry.description}</p>
-
-                                            <div class="works-tags">
-                                                {entry.tags.map((tag) => (
-                                                    <span class="pill works-tag">{tag}</span>
-                                                ))}
-                                            </div>
 
                                             <div class="works-card-meta">
                                                 <span class="works-host" title={entry.host}>
@@ -198,14 +211,14 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
     .works-jump-pill {
         color: var(--color-text-secondary);
         background: var(--color-bg-surface);
-        border-color: var(--color-border-soft);
+        border-color: var(--color-border);
         text-decoration: none;
     }
 
     .works-jump-pill:hover {
         opacity: 1;
         color: var(--color-accent-dark);
-        border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+        border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
         background: color-mix(in srgb, var(--color-accent-soft) 55%, var(--color-bg-surface));
     }
 
@@ -276,17 +289,27 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         }
     }
 
+    @media (min-width: 840px) {
+        .works-grid--three {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
     .works-card {
         position: relative;
+        isolation: isolate;
         display: flex;
         flex-direction: column;
         padding: 0;
         overflow: hidden;
         min-width: 0;
+        border: 1px solid var(--color-border);
+        box-shadow: var(--shadow-soft);
     }
 
     .works-card:hover {
-        border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+        border-color: color-mix(in srgb, var(--color-accent) 65%, var(--color-border));
+        box-shadow: var(--shadow-soft);
     }
 
     .works-card:has(.works-card-link:focus-visible) {
@@ -296,10 +319,39 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
     }
 
     .works-card-media {
-        aspect-ratio: 16 / 10;
-        overflow: hidden;
-        background: var(--color-bg-muted);
+        padding: var(--space-3);
+        background: color-mix(in srgb, var(--color-bg-muted) 62%, var(--color-border) 38%);
         border-bottom: 1px solid var(--color-border-soft);
+    }
+
+    :global(html[data-theme="dark"]) .works-card-media {
+        background: color-mix(in srgb, var(--color-bg-muted) 68%, var(--color-border) 32%);
+    }
+
+    @media (min-width: 720px) {
+        .works-card-media {
+            padding: var(--space-4);
+        }
+    }
+
+    @media (min-width: 840px) {
+        .works-grid--three .works-card-media {
+            padding: var(--space-3);
+        }
+    }
+
+    .works-card-frame {
+        aspect-ratio: 16 / 10;
+        width: 100%;
+        overflow: hidden;
+        border-radius: var(--radius-md);
+        border: 1px solid color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+        box-shadow: var(--shadow-soft);
+        background: var(--color-bg-surface);
+    }
+
+    :global(html[data-theme="dark"]) .works-card-frame {
+        border-color: color-mix(in srgb, var(--color-border) 78%, var(--color-text-primary) 22%);
     }
 
     .works-card-image {
@@ -325,6 +377,20 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         gap: var(--space-3);
         padding: var(--space-5);
         min-width: 0;
+    }
+
+    @media (min-width: 840px) {
+        .works-grid--three .works-card-body {
+            padding: var(--space-4);
+        }
+    }
+
+    .works-featured-eyebrow {
+        color: var(--color-accent-dark);
+    }
+
+    :global(html[data-theme="dark"]) .works-featured-eyebrow {
+        color: var(--color-accent);
     }
 
     .works-card-head {
@@ -357,6 +423,7 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         content: "";
         position: absolute;
         inset: 0;
+        z-index: 1;
         border-radius: var(--radius-lg);
     }
 
@@ -389,7 +456,9 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
     }
 
     :global(html[data-theme="dark"]) .works-card:hover .works-card-indicator,
-    :global(html[data-theme="dark"]) .works-card:has(.works-card-link:focus-visible) .works-card-indicator {
+    :global(html[data-theme="dark"])
+        .works-card:has(.works-card-link:focus-visible)
+        .works-card-indicator {
         color: var(--color-accent);
     }
 
@@ -398,20 +467,6 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         font-size: var(--font-size-sm);
         line-height: var(--line-height-relaxed);
         color: var(--color-text-secondary);
-    }
-
-    .works-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-1);
-        min-width: 0;
-    }
-
-    .works-tag {
-        padding: 0.125rem var(--space-2);
-        font-size: var(--font-size-2xs);
-        font-weight: 500;
-        letter-spacing: 0.02em;
     }
 
     .works-card-meta {
@@ -439,7 +494,7 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
 
     .works-repo-link {
         position: relative;
-        z-index: 1;
+        z-index: 2;
         flex-shrink: 0;
         display: inline-flex;
         align-items: center;
@@ -454,5 +509,35 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
 
     .works-repo-link:hover {
         color: var(--color-link-hover);
+    }
+
+    @media (min-width: 720px) {
+        .works-card--featured {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        }
+
+        .works-card--featured .works-card-media {
+            display: flex;
+            align-items: center;
+            padding: var(--space-5);
+            border-bottom: none;
+            border-right: 1px solid var(--color-border-soft);
+        }
+
+        .works-card--featured .works-card-body {
+            padding: var(--space-6);
+            gap: var(--space-4);
+        }
+
+        .works-card--featured .works-card-title {
+            font-size: var(--font-size-xl);
+        }
+
+        .works-card--featured .works-card-desc {
+            font-size: var(--font-size-base);
+            line-height: var(--line-height-base);
+        }
     }
 </style>
