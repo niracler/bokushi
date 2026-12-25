@@ -2,13 +2,19 @@
  * GitHub OAuth callback
  *
  * GET /api/auth/github/callback?code=xxx&state=yyy
- * → Validates state, exchanges code for token, upserts user, creates session, redirects back
+ * → Validates state, exchanges code for token, links or upserts user, creates session, redirects back
  */
 
 import { env } from "cloudflare:workers";
 import { GitHub } from "arctic";
 import type { APIRoute } from "astro";
-import { createSession } from "../../../../lib/auth";
+import {
+    buildAuthErrorRedirect,
+    completeOAuthCallback,
+    consumeOAuthState,
+    handleOAuthErrorCallback,
+    summarizeOAuthError,
+} from "../../../../lib/oauth";
 import { jsonResponse } from "../../../../lib/utils";
 
 export const prerender = false;
@@ -16,7 +22,7 @@ export const prerender = false;
 interface GitHubUser {
     id: number;
     login: string;
-    avatar_url: string;
+    avatar_url: string | null;
     name: string | null;
 }
 
@@ -26,6 +32,9 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     const url = new URL(request.url);
+    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, request, url);
+    if (errorRedirect) return errorRedirect;
+
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
 
@@ -33,20 +42,11 @@ export const GET: APIRoute = async ({ request }) => {
         return jsonResponse({ error: "Missing code or state" }, 400);
     }
 
-    // Verify and consume state
-    const rawRedirect = await env.SESSIONS.get(`oauth_state:${state}`);
-    if (rawRedirect === null) {
+    const stateData = await consumeOAuthState(env.SESSIONS, request, state);
+    if (!stateData) {
         return jsonResponse({ error: "Invalid or expired state" }, 400);
     }
-    await env.SESSIONS.delete(`oauth_state:${state}`);
 
-    // Defense-in-depth: re-validate redirect URL from KV
-    const redirectUrl =
-        rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && !rawRedirect.includes("://")
-            ? rawRedirect
-            : "/";
-
-    // Exchange code for access token
     const github = new GitHub(
         env.GITHUB_CLIENT_ID,
         env.GITHUB_CLIENT_SECRET,
@@ -58,102 +58,51 @@ export const GET: APIRoute = async ({ request }) => {
         const tokens = await github.validateAuthorizationCode(code);
         accessToken = tokens.accessToken();
     } catch (error) {
-        console.error("GitHub token exchange failed:", error);
+        console.error("GitHub token exchange failed", summarizeOAuthError(error));
         return Response.redirect(
-            `${url.origin}${redirectUrl}?auth_error=token_exchange_failed`,
+            buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
             302,
         );
     }
 
-    // Fetch GitHub user info
     let ghUser: GitHubUser;
     try {
         const res = await fetch("https://api.github.com/user", {
             headers: { Authorization: `Bearer ${accessToken}`, "User-Agent": "bokushi-oauth" },
         });
-        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+        if (!res.ok) {
+            console.error("GitHub user fetch failed", { status: res.status });
+            return Response.redirect(
+                buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "github_api_failed"),
+                302,
+            );
+        }
         ghUser = (await res.json()) as GitHubUser;
     } catch (error) {
-        console.error("GitHub user fetch failed:", error);
-        return Response.redirect(`${url.origin}${redirectUrl}?auth_error=github_api_failed`, 302);
+        console.error("GitHub user fetch failed", summarizeOAuthError(error));
+        return Response.redirect(
+            buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "github_api_failed"),
+            302,
+        );
     }
 
-    const db = env.COMMENTS_DB;
-    const kv = env.SESSIONS;
     const githubId = ghUser.id.toString();
     const displayName = ghUser.name || ghUser.login;
-    const isAdmin = githubId === env.ADMIN_GITHUB_ID;
-    const now = new Date().toISOString();
+    const isAdmin = Boolean(env.ADMIN_GITHUB_ID) && githubId === env.ADMIN_GITHUB_ID;
 
-    // Upsert user + oauth_account using INSERT OR IGNORE to handle race conditions.
-    // If two requests arrive simultaneously for the same GitHub user, only one INSERT
-    // will succeed and both will then proceed to the UPDATE path.
-    const existing = await db
-        .prepare("SELECT user_id FROM oauth_accounts WHERE provider = 'github' AND provider_id = ?")
-        .bind(githubId)
-        .first<{ user_id: string }>();
-
-    let userId: string;
-
-    if (existing) {
-        userId = existing.user_id;
-    } else {
-        userId = crypto.randomUUID();
-        const userResult = await db
-            .prepare(
-                "INSERT OR IGNORE INTO users (id, name, avatar_url, role, created_at) VALUES (?, ?, ?, ?, ?)",
-            )
-            .bind(userId, displayName, ghUser.avatar_url, isAdmin ? "admin" : "user", now)
-            .run();
-        if (!userResult.success) {
-            console.error("Failed to insert user:", userResult);
-            return Response.redirect(`${url.origin}${redirectUrl}`, 302);
-        }
-
-        const oauthResult = await db
-            .prepare(
-                "INSERT OR IGNORE INTO oauth_accounts (provider, provider_id, user_id, provider_name, provider_avatar, created_at) VALUES ('github', ?, ?, ?, ?, ?)",
-            )
-            .bind(githubId, userId, ghUser.login, ghUser.avatar_url, now)
-            .run();
-        if (!oauthResult.success) {
-            console.error("Failed to insert GitHub oauth_account");
-            return Response.redirect(`${url.origin}${redirectUrl}`, 302);
-        }
-
-        // If INSERT OR IGNORE was a no-op (race: another request already inserted),
-        // fetch the existing user_id so we update the correct record
-        const raceCheck = await db
-            .prepare(
-                "SELECT user_id FROM oauth_accounts WHERE provider = 'github' AND provider_id = ?",
-            )
-            .bind(githubId)
-            .first<{ user_id: string }>();
-        if (raceCheck && raceCheck.user_id !== userId) {
-            userId = raceCheck.user_id;
-        }
-    }
-
-    // Always update profile info (idempotent)
-    await db
-        .prepare("UPDATE users SET name = ?, avatar_url = ?, role = ?, updated_at = ? WHERE id = ?")
-        .bind(displayName, ghUser.avatar_url, isAdmin ? "admin" : "user", now, userId)
-        .run();
-    await db
-        .prepare(
-            "UPDATE oauth_accounts SET provider_name = ?, provider_avatar = ? WHERE provider = 'github' AND provider_id = ?",
-        )
-        .bind(ghUser.login, ghUser.avatar_url, githubId)
-        .run();
-
-    // Create session
-    const setCookie = await createSession(kv, userId);
-
-    return new Response(null, {
-        status: 302,
-        headers: {
-            Location: redirectUrl,
-            "Set-Cookie": setCookie,
+    return completeOAuthCallback({
+        db: env.COMMENTS_DB,
+        kv: env.SESSIONS,
+        request,
+        origin: url.origin,
+        stateData,
+        profile: {
+            provider: "github",
+            providerId: githubId,
+            displayName,
+            providerName: ghUser.login,
+            avatarUrl: ghUser.avatar_url || null,
+            isAdmin,
         },
     });
 };

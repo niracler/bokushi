@@ -74,6 +74,25 @@ interface ReplyTargetRow {
 
 type CommentSortOrder = "latest" | "oldest";
 
+/**
+ * Schedule background work with Cloudflare Workers ExecutionContext (`locals.cfContext.waitUntil`,
+ * the supported API in Astro 7 + @astrojs/cloudflare 14), falling back to awaiting inline when
+ * running outside a Workers ExecutionContext (e.g. unit tests or dev mocks).
+ */
+async function runInBackground(
+    locals: App.Locals | undefined,
+    task: Promise<unknown>,
+    label: string,
+): Promise<void> {
+    const cfContext = locals?.cfContext;
+    if (cfContext && typeof cfContext.waitUntil === "function") {
+        cfContext.waitUntil(task);
+        return;
+    }
+    console.warn(`ctx.waitUntil unavailable; awaiting ${label} inline`);
+    await task;
+}
+
 function parseSortOrder(sort: string | null): CommentSortOrder {
     return sort === "oldest" ? "oldest" : "latest";
 }
@@ -395,13 +414,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
                     postTitle: body.post_title?.trim() || undefined,
                 },
             );
-            const ctx = locals.cfContext;
-            if (ctx?.waitUntil) {
-                ctx.waitUntil(notifyPromise);
-            } else {
-                console.warn("ctx.waitUntil unavailable; awaiting Telegram notify inline");
-                await notifyPromise;
-            }
+            await runInBackground(locals, notifyPromise, "Telegram notify");
         }
 
         // Email notification: notify the actual reply target (reply_to or parent)
@@ -439,12 +452,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
                         .run();
                 });
 
-            const ctx = locals.cfContext;
-            if (ctx?.waitUntil) {
-                ctx.waitUntil(emailAndTrack);
-            } else {
-                await emailAndTrack;
-            }
+            await runInBackground(locals, emailAndTrack, "email notify");
         }
 
         const comment: CommentNode = {

@@ -1,17 +1,102 @@
 /**
- * Telegram Login Widget callback
+ * Telegram authentication callback
  *
- * POST /api/auth/telegram/callback
- * Body: { id, first_name, last_name?, username?, photo_url?, auth_date, hash }
- * → Verifies HMAC-SHA256 signature, upserts user, creates session
+ * GET  /api/auth/telegram/callback - Official Telegram OIDC (OAuth 2.0 + PKCE + RS256 JWKS)
+ * POST /api/auth/telegram/callback - Legacy Telegram Login Widget HMAC-SHA256 fallback
  */
 
 import { env } from "cloudflare:workers";
 import type { APIRoute } from "astro";
 import { createSession, type TelegramAuthData, verifyTelegramAuth } from "../../../../lib/auth";
+import {
+    buildAuthErrorRedirect,
+    completeOAuthCallback,
+    consumeOAuthState,
+    handleOAuthErrorCallback,
+    summarizeOAuthError,
+    upsertOAuthUser,
+} from "../../../../lib/oauth";
+import {
+    exchangeTelegramCode,
+    type VerifiedTelegramClaims,
+    verifyTelegramIdToken,
+} from "../../../../lib/telegram-oidc";
 import { jsonResponse, verifySameOrigin } from "../../../../lib/utils";
 
 export const prerender = false;
+
+export const GET: APIRoute = async ({ request }) => {
+    if (
+        !env.TELEGRAM_CLIENT_ID ||
+        !env.TELEGRAM_CLIENT_SECRET ||
+        !env.SESSIONS ||
+        !env.COMMENTS_DB
+    ) {
+        return jsonResponse({ error: "Telegram OIDC not configured" }, 503);
+    }
+
+    const url = new URL(request.url);
+    const errorRedirect = await handleOAuthErrorCallback(env.SESSIONS, request, url);
+    if (errorRedirect) return errorRedirect;
+
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+
+    if (!code || !state) {
+        return jsonResponse({ error: "Missing code or state" }, 400);
+    }
+
+    const stateData = await consumeOAuthState(env.SESSIONS, request, state);
+    if (!stateData?.codeVerifier) {
+        return jsonResponse({ error: "Invalid or expired state" }, 400);
+    }
+
+    let idToken: string;
+    try {
+        const tokens = await exchangeTelegramCode({
+            clientId: env.TELEGRAM_CLIENT_ID,
+            clientSecret: env.TELEGRAM_CLIENT_SECRET,
+            redirectUri: `${url.origin}/api/auth/telegram/callback`,
+            code,
+            codeVerifier: stateData.codeVerifier,
+        });
+        idToken = tokens.idToken;
+    } catch (error) {
+        console.error("Telegram token exchange failed", summarizeOAuthError(error));
+        return Response.redirect(
+            buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "token_exchange_failed"),
+            302,
+        );
+    }
+
+    let claims: VerifiedTelegramClaims;
+    try {
+        claims = await verifyTelegramIdToken(idToken, env.TELEGRAM_CLIENT_ID);
+    } catch (error) {
+        console.error("Telegram ID token verification failed", summarizeOAuthError(error));
+        return Response.redirect(
+            buildAuthErrorRedirect(url.origin, stateData.redirectUrl, "invalid_id_token"),
+            302,
+        );
+    }
+
+    const displayName = claims.name || claims.preferredUsername || "Telegram User";
+
+    return completeOAuthCallback({
+        db: env.COMMENTS_DB,
+        kv: env.SESSIONS,
+        request,
+        origin: url.origin,
+        stateData,
+        profile: {
+            provider: "telegram",
+            providerId: claims.userId,
+            displayName,
+            providerName: claims.preferredUsername || displayName,
+            avatarUrl: claims.picture || null,
+        },
+    });
+};
 
 export const POST: APIRoute = async ({ request }) => {
     if (!verifySameOrigin(request)) {
@@ -22,99 +107,50 @@ export const POST: APIRoute = async ({ request }) => {
         return jsonResponse({ error: "Telegram auth not configured" }, 503);
     }
 
-    let data: TelegramAuthData;
+    let rawBody: unknown;
     try {
-        data = (await request.json()) as TelegramAuthData;
+        rawBody = await request.json();
     } catch {
         return jsonResponse({ error: "Invalid JSON" }, 400);
     }
 
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+        return jsonResponse({ error: "Invalid JSON body" }, 400);
+    }
+
+    const data = rawBody as TelegramAuthData;
     if (!data.id || !data.auth_date || !data.hash) {
         return jsonResponse({ error: "Missing required fields" }, 400);
     }
 
-    // Verify signature and auth_date
     const valid = await verifyTelegramAuth(env.TELEGRAM_BOT_TOKEN, data);
     if (!valid) {
         return jsonResponse({ error: "Invalid signature or expired auth" }, 401);
     }
 
-    const db = env.COMMENTS_DB;
-    const kv = env.SESSIONS;
-    const telegramId = data.id.toString();
     const displayName =
         [data.first_name, data.last_name].filter(Boolean).join(" ") ||
         data.username ||
         "Telegram User";
     const avatarUrl = data.photo_url || null;
-    const now = new Date().toISOString();
 
-    // Upsert user + oauth_account using INSERT OR IGNORE to handle race conditions
-    const existing = await db
-        .prepare(
-            "SELECT user_id FROM oauth_accounts WHERE provider = 'telegram' AND provider_id = ?",
-        )
-        .bind(telegramId)
-        .first<{ user_id: string }>();
+    const upserted = await upsertOAuthUser(env.COMMENTS_DB, {
+        provider: "telegram",
+        providerId: data.id.toString(),
+        displayName,
+        providerName: data.username || displayName,
+        avatarUrl,
+    });
 
-    let userId: string;
-
-    if (existing) {
-        userId = existing.user_id;
-    } else {
-        userId = crypto.randomUUID();
-        const userResult = await db
-            .prepare(
-                "INSERT OR IGNORE INTO users (id, name, avatar_url, role, created_at) VALUES (?, ?, ?, 'user', ?)",
-            )
-            .bind(userId, displayName, avatarUrl, now)
-            .run();
-        if (!userResult.success) {
-            console.error("Failed to insert user:", userResult);
-            return jsonResponse({ error: "Internal server error" }, 500);
-        }
-
-        const oauthResult = await db
-            .prepare(
-                "INSERT OR IGNORE INTO oauth_accounts (provider, provider_id, user_id, provider_name, provider_avatar, created_at) VALUES ('telegram', ?, ?, ?, ?, ?)",
-            )
-            .bind(telegramId, userId, data.username || displayName, avatarUrl, now)
-            .run();
-        if (!oauthResult.success) {
-            console.error("Failed to insert Telegram oauth_account");
-            return jsonResponse({ error: "Internal server error" }, 500);
-        }
-
-        // Handle race condition: if INSERT was a no-op, use existing user_id
-        const raceCheck = await db
-            .prepare(
-                "SELECT user_id FROM oauth_accounts WHERE provider = 'telegram' AND provider_id = ?",
-            )
-            .bind(telegramId)
-            .first<{ user_id: string }>();
-        if (raceCheck && raceCheck.user_id !== userId) {
-            userId = raceCheck.user_id;
-        }
+    if (!upserted.ok) {
+        return jsonResponse({ error: "Internal server error" }, upserted.status);
     }
 
-    // Always update profile info (idempotent)
-    await db
-        .prepare("UPDATE users SET name = ?, avatar_url = ?, updated_at = ? WHERE id = ?")
-        .bind(displayName, avatarUrl, now, userId)
-        .run();
-    await db
-        .prepare(
-            "UPDATE oauth_accounts SET provider_name = ?, provider_avatar = ? WHERE provider = 'telegram' AND provider_id = ?",
-        )
-        .bind(data.username || displayName, avatarUrl, telegramId)
-        .run();
-
-    const setCookie = await createSession(kv, userId);
-
-    // Get user info for response
-    const user = await db
-        .prepare("SELECT id, name, avatar_url, role FROM users WHERE id = ?")
-        .bind(userId)
+    const setCookie = await createSession(env.SESSIONS, upserted.userId);
+    const user = await env.COMMENTS_DB.prepare(
+        "SELECT id, name, avatar_url, role FROM users WHERE id = ?",
+    )
+        .bind(upserted.userId)
         .first();
 
     return jsonResponse({ success: true, user }, 200, { "Set-Cookie": setCookie });

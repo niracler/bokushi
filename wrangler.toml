@@ -35,6 +35,17 @@ database_id = "f95ebf0a-500e-4096-86fb-9e7edfde7679"
 # Set these secrets in Cloudflare Workers environment variables:
 #   FASTMAIL_API_TOKEN  - Fastmail app password with mail + submission scope
 #   NOTIFY_FROM_EMAIL   - (optional) sender address, must be a configured Fastmail identity
+#
+# Optional comment OAuth login secrets (configure via `wrangler secret put` or Dashboard;
+# /api/auth/me exposes only the providers whose credentials are present):
+#   GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET         - GitHub OAuth app
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET         - Google OAuth 2.0 (redirect: /api/auth/google/callback)
+#   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET       - Discord OAuth 2.0 (redirect: /api/auth/discord/callback)
+#   TELEGRAM_CLIENT_ID, TELEGRAM_CLIENT_SECRET     - Telegram OIDC (BotFather Web Login; redirect: /api/auth/telegram/callback)
+#   TELEGRAM_BOT_TOKEN                             - Telegram Bot API token (comment notifications + legacy widget fallback)
+#   TELEGRAM_NOTIFY_CHAT_ID                        - Telegram chat/group ID for comment notifications
+#   PUBLIC_TELEGRAM_BOT_USERNAME                   - (optional) Bot username for legacy Telegram widget fallback (default: tomoko_aibot)
+#   ADMIN_GITHUB_ID                                - Numeric GitHub user ID granted admin role
 
 # Full-resolution display copies for the Japan travel diary.
 [[r2_buckets]]

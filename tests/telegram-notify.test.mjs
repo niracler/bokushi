@@ -164,3 +164,46 @@ test("Telegram truncation respects visible text limits and keeps valid HTML", ()
     assert.equal((message.match(/<b>/g) ?? []).length, (message.match(/<\/b>/g) ?? []).length);
     assert.equal((caption.match(/<b>/g) ?? []).length, (caption.match(/<\/b>/g) ?? []).length);
 });
+
+test("Telegram notifications flatten nested blockquotes into valid Telegram HTML", () => {
+    const message = buildTelegramMessage(
+        {
+            ...baseParams,
+            content: "> outer\n> > inner quote",
+        },
+        { limit: TELEGRAM_TEXT_LIMIT, imageMode: "links" },
+    );
+
+    assert.equal((message.match(/<blockquote>/g) ?? []).length, 1);
+    assert.equal((message.match(/<\/blockquote>/g) ?? []).length, 1);
+    assert.match(message, /outer[\s\S]*inner quote/);
+});
+
+test("Telegram notification error logging includes API detail without leaking bot token", async () => {
+    const secretToken = "999888:SUPER_SECRET_BOT_TOKEN";
+    const mocked = mockFetch([
+        new Response(
+            JSON.stringify({
+                ok: false,
+                error_code: 400,
+                description: `Bad Request: chat not found for ${secretToken}`,
+            }),
+            { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
+    ]);
+    const originalConsoleError = console.error;
+    const logs = [];
+    console.error = (...args) => logs.push(args);
+
+    try {
+        await notifyNewComment(secretToken, "chat", baseParams);
+        assert.equal(logs.length, 1);
+        const serialized = JSON.stringify(logs);
+        assert.match(serialized, /400/);
+        assert.match(serialized, /chat not found/);
+        assert.doesNotMatch(serialized, new RegExp(secretToken));
+    } finally {
+        console.error = originalConsoleError;
+        mocked.restore();
+    }
+});

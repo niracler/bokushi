@@ -17,11 +17,18 @@ interface Env {
     COMMENTS_DB: D1Database;
     TURNSTILE_SECRET_KEY: string;
     ADMIN_TOKEN: string;
-    GITHUB_CLIENT_ID: string;
-    GITHUB_CLIENT_SECRET: string;
-    TELEGRAM_BOT_TOKEN: string;
+    GITHUB_CLIENT_ID?: string;
+    GITHUB_CLIENT_SECRET?: string;
+    GOOGLE_CLIENT_ID?: string;
+    GOOGLE_CLIENT_SECRET?: string;
+    DISCORD_CLIENT_ID?: string;
+    DISCORD_CLIENT_SECRET?: string;
+    TELEGRAM_CLIENT_ID?: string;
+    TELEGRAM_CLIENT_SECRET?: string;
+    TELEGRAM_BOT_TOKEN?: string;
     TELEGRAM_NOTIFY_CHAT_ID?: string;
-    ADMIN_GITHUB_ID: string;
+    PUBLIC_TELEGRAM_BOT_USERNAME?: string;
+    ADMIN_GITHUB_ID?: string;
     FASTMAIL_API_TOKEN?: string; // Fastmail app password for email notifications
     NOTIFY_FROM_EMAIL?: string; // sender address (must be a Fastmail identity)
 }
