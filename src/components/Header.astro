@@ -14,6 +14,7 @@ const navLinks =
               { href: "/", label: t(locale, "nav.home") },
               { href: "/blog", label: t(locale, "nav.blog") },
               { href: "/tags", label: t(locale, "nav.tags") },
+              { href: "/works", label: t(locale, "nav.works") },
               { href: "/channel", label: t(locale, "nav.channel") },
               { href: "/mangashots", label: t(locale, "nav.mangashots") },
               { href: "/friends", label: t(locale, "nav.friends") },
@@ -38,10 +39,10 @@ const isActive = (href: string) => href === pathname || href === `/${firstSegmen
     </a>
     <nav
         aria-label={t(locale, "nav.mainNav")}
-        class="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6"
+        class="mx-auto flex w-full max-w-5xl items-center gap-2 px-4 py-3 sm:px-6 lg:gap-4"
     >
         <h2
-            class="text-[1.05rem] font-semibold tracking-tight text-primary sm:text-[1.1rem]"
+            class="shrink-0 whitespace-nowrap text-[1rem] font-semibold tracking-tight text-primary lg:text-[1.1rem]"
         >
             <a
                 href={homeHref}
@@ -52,7 +53,7 @@ const isActive = (href: string) => href === pathname || href === `/${firstSegmen
         </h2>
         <SearchModal />
         <ThemeToggle variant="header" />
-        <div class="ml-auto flex items-center gap-2 sm:gap-3">
+        <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             <button
                 type="button"
                 class="icon-btn icon-btn--sm icon-btn--square icon-btn--bordered focus-accent md:hidden"
@@ -77,10 +78,15 @@ const isActive = (href: string) => href === pathname || href === `/${firstSegmen
                         data-bar-bottom></span>
                 </span>
             </button>
-            <div class="hidden items-center gap-2 sm:gap-3 md:flex" data-no-preview>
+            <div class="hidden items-center md:flex md:gap-0.5 lg:gap-1.5" data-no-preview>
                 {
                     navLinks.map((link) => (
-                        <HeaderLink href={link.href}>{link.label}</HeaderLink>
+                        <HeaderLink
+                            href={link.href}
+                            class="whitespace-nowrap md:px-1.5 md:text-[0.875rem] lg:px-2.5 lg:text-[0.95rem]"
+                        >
+                            {link.label}
+                        </HeaderLink>
                     ))
                 }
             </div>
