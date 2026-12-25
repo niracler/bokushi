@@ -156,6 +156,13 @@ const timeDisplay = `${String(hours).padStart(2, "0")}:${String(mins).padStart(2
             >
                 十年之约
             </a>
+            <span aria-hidden="true" class="mx-1">·</span>
+            <a
+                href={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/privacy`}
+                class="transition-colors hover:text-accent"
+            >
+                隐私
+            </a>
         </div>
     </div>
 </footer>

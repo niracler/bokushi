@@ -8,6 +8,7 @@
 import { env } from "cloudflare:workers";
 import type { APIRoute } from "astro";
 import { getSessionUser } from "../../lib/auth";
+import { insertAnonymousCommentWithRateLimit } from "../../lib/comment-rate-limit";
 import { notifyCommentReply } from "../../lib/email-notify";
 import { notifyNewComment } from "../../lib/telegram-notify";
 import {
@@ -382,17 +383,36 @@ export const POST: APIRoute = async ({ request, locals }) => {
         const replyTargetId = replyTo || parentId;
 
         const id = crypto.randomUUID();
-        const now = new Date().toISOString();
+        const nowMs = Date.now();
+        const now = new Date(nowMs).toISOString();
         // Only hash IP for anonymous users; authenticated users are identified by user_id
         const ipHash = userId ? null : await hashIP(getClientIP(request));
 
-        await db
-            .prepare(
-                `INSERT INTO comments (id, slug, parent_id, author, email, website, content, ip_hash, user_id, status, created_at)
+        if (!sessionUser && ipHash) {
+            // Atomic D1 conditional INSERT enforces anonymous rate limits; logged-in users bypass
+            const rateLimitInsert = await insertAnonymousCommentWithRateLimit(
+                db,
+                { id, slug, parentId, author, email, website, content, ipHash },
+                nowMs,
+            );
+            if (!rateLimitInsert.inserted) {
+                return jsonResponse(
+                    {
+                        error: `Too many comments. Please try again in ${rateLimitInsert.retryAfterSeconds} seconds.`,
+                    },
+                    429,
+                    { "Retry-After": String(rateLimitInsert.retryAfterSeconds) },
+                );
+            }
+        } else {
+            await db
+                .prepare(
+                    `INSERT INTO comments (id, slug, parent_id, author, email, website, content, ip_hash, user_id, status, created_at)
 					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'visible', ?)`,
-            )
-            .bind(id, slug, parentId, author, email, website, content, ipHash, userId, now)
-            .run();
+                )
+                .bind(id, slug, parentId, author, email, website, content, ipHash, userId, now)
+                .run();
+        }
 
         // Fire-and-forget: notify Telegram group
         if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_NOTIFY_CHAT_ID) {
