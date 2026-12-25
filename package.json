@@ -34,7 +34,6 @@
         "@hyoban/trip-map": "file:vendor/hyoban/trip-map-257dff2.tgz",
         "@iconify-json/ri": "^1.2.10",
         "@tailwindcss/vite": "^4.3.5",
-        "aes-js": "^3.1.2",
         "arctic": "^3.7.0",
         "astro": "^7.4.11",
         "astro-pagefind": "^1.8.6",
