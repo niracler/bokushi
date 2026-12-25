@@ -312,30 +312,10 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         box-shadow: none;
         background: transparent;
         cursor: inherit;
-        transition:
-            transform var(--transition-slow),
-            filter var(--transition-base);
-    }
-
-    .works-card:hover .works-card-image,
-    .works-card:has(.works-card-link:focus-visible) .works-card-image {
-        transform: scale(1.015);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .works-card:hover .works-card-image,
-        .works-card:has(.works-card-link:focus-visible) .works-card-image {
-            transform: none;
-        }
     }
 
     :global(html[data-theme="dark"]) .works-card-image {
-        filter: brightness(0.92) contrast(1.02);
-    }
-
-    :global(html[data-theme="dark"]) .works-card:hover .works-card-image,
-    :global(html[data-theme="dark"]) .works-card:has(.works-card-link:focus-visible) .works-card-image {
-        filter: brightness(0.98) contrast(1.02);
+        filter: brightness(0.93) contrast(1.02);
     }
 
     .works-card-body {
