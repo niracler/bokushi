@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import * as nodeModule from "node:module";
 import test from "node:test";
 import { load, resolve } from "./extensionless-typescript-loader.mjs";
@@ -77,10 +78,37 @@ test("every work entry has non-empty fields, valid URL, and matching link kind",
     }
 });
 
-test("work entry IDs and primary URLs are globally unique", () => {
+test("work entry IDs, primary URLs, and preview paths are globally unique", () => {
     const ids = allEntries.map((entry) => entry.id);
     const urls = allEntries.map((entry) => entry.url);
+    const previews = allEntries.map((entry) => entry.preview);
 
     assert.equal(new Set(ids).size, ids.length, "entry IDs must be unique");
     assert.equal(new Set(urls).size, urls.length, "entry URLs must be unique");
+    assert.equal(new Set(previews).size, previews.length, "entry previews must be unique");
+});
+
+test("every work entry has a valid preview screenshot asset on disk", () => {
+    for (const entry of allEntries) {
+        const expectedPreview = `/images/works/${entry.id}.webp`;
+        assert.equal(
+            entry.preview,
+            expectedPreview,
+            `${entry.id} preview must match ${expectedPreview}`,
+        );
+        assert.ok(
+            typeof entry.previewAlt === "string" && entry.previewAlt.trim().length > 0,
+            `${entry.id} previewAlt must be non-empty`,
+        );
+
+        const assetUrl = new URL(`../public${entry.preview}`, import.meta.url);
+        assert.ok(
+            fs.existsSync(assetUrl),
+            `${entry.id} preview file missing: ${assetUrl.pathname}`,
+        );
+
+        const stat = fs.statSync(assetUrl);
+        assert.ok(stat.isFile(), `${entry.id} preview path must be a file`);
+        assert.ok(stat.size > 0, `${entry.id} preview file must be non-empty`);
+    }
 });

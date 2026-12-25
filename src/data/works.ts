@@ -9,6 +9,8 @@ export interface WorkEntry {
     url: string;
     kind: WorkLinkKind;
     host: string;
+    preview: string;
+    previewAlt: string;
     tags: readonly string[];
     repoUrl?: string;
 }
@@ -36,6 +38,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://llm.niracler.com",
                 kind: "external",
                 host: "llm.niracler.com",
+                preview: "/images/works/ai-literacy-series.webp",
+                previewAlt: "AI 分享与图解站点首页，展示第 0 至 7 讲 AI 通识课程与图解目录",
                 tags: ["AI 通识", "图解", "分享"],
             },
             {
@@ -46,6 +50,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://encore.niracler.com",
                 kind: "external",
                 host: "encore.niracler.com",
+                preview: "/images/works/encore.webp",
+                previewAlt: "Encore 案例回放页预览，展示 Codex 与 Claude 对话回放列表",
                 repoUrl: "https://github.com/niracler/encore",
                 tags: ["Agent", "交互回放", "开源"],
             },
@@ -57,6 +63,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://ai-programming-share.pages.dev",
                 kind: "external",
                 host: "ai-programming-share.pages.dev",
+                preview: "/images/works/ai-programming-share.webp",
+                previewAlt: "《我之 AI 观》AI 编程分享文档首页，呈现四部分章节概览",
                 tags: ["AI 编程", "文档", "分享"],
             },
             {
@@ -67,6 +75,9 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://ai-programming-share-ppt.pages.dev",
                 kind: "external",
                 host: "ai-programming-share-ppt.pages.dev",
+                preview: "/images/works/ai-programming-share-ppt.webp",
+                previewAlt:
+                    "《我之 AI 观》Slidev 演讲幻灯片封面，副标题为从 Copilot 到 Claude Code 的踩坑之旅",
                 tags: ["Slidev", "AI 编程", "演示"],
             },
             {
@@ -77,6 +88,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://ai-tea-topic-draw.pages.dev",
                 kind: "external",
                 host: "ai-tea-topic-draw.pages.dev",
+                preview: "/images/works/ai-tea-topic-draw.webp",
+                previewAlt: "AI 茶话会抽签工具界面，左侧为话题抽卡台，右侧为主持人控制台",
                 tags: ["抽签", "投屏", "小工具"],
             },
             {
@@ -87,6 +100,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://nini-research.pages.dev",
                 kind: "external",
                 host: "nini-research.pages.dev",
+                preview: "/images/works/nini-research.webp",
+                previewAlt: "nini-dev research 首页预览，介绍横纵分析法调研流程",
                 tags: ["深度研究", "报告", "AI 协作"],
             },
         ],
@@ -105,6 +120,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "/trips/japan-2025",
                 kind: "internal",
                 host: "/trips/japan-2025",
+                preview: "/images/works/trip-japan-2025.webp",
+                previewAlt: "2025 日本旅行回放页面，展示东亚行程地图与《日本七日记》照片卡片",
                 tags: ["旅行", "地图", "回放"],
             },
             {
@@ -115,6 +132,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "/channel",
                 kind: "internal",
                 host: "/channel",
+                preview: "/images/works/channel.webp",
+                previewAlt: "博物志 Telegram 动态流页面，展示按日整理的日常动态与频道信息栏",
                 tags: ["动态", "Telegram", "剪报"],
             },
             {
@@ -125,6 +144,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "/mangashots",
                 kind: "internal",
                 host: "/mangashots",
+                preview: "/images/works/mangashots.webp",
+                previewAlt: "漫画台词表情包图库页面，包含关键词检索栏与多列漫画截图墙",
                 tags: ["漫画", "表情包", "检索"],
             },
             {
@@ -135,6 +156,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "/plrom",
                 kind: "internal",
                 host: "/plrom",
+                preview: "/images/works/plrom.webp",
+                previewAlt: "《人 X 社区 X 物》心头好清单页面，记录长期订阅的博主与常用好物",
                 repoUrl: "https://github.com/niracler/plrom",
                 tags: ["清单", "订阅", "好物"],
             },
@@ -146,6 +169,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "/design",
                 kind: "internal",
                 host: "/design",
+                preview: "/images/works/design-spec.webp",
+                previewAlt: "博物志设计说明书页面，展示 Apple HIG 原则表格与设计规范概述",
                 tags: ["设计系统", "前端", "文档"],
             },
         ],
@@ -164,6 +189,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://github.com/niracler/skill",
                 kind: "external",
                 host: "niracler/skill",
+                preview: "/images/works/github-skill.webp",
+                previewAlt: "GitHub 仓库 niracler/skill 预览卡片，展示 Agent 技能集简介与统计",
                 tags: ["Agent", "Skills", "开源"],
             },
             {
@@ -174,6 +201,9 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://github.com/niracler/ha-dali-center",
                 kind: "external",
                 host: "niracler/ha-dali-center",
+                preview: "/images/works/github-ha-dali-center.webp",
+                previewAlt:
+                    "GitHub 仓库 niracler/ha-dali-center 预览卡片，展示 Home Assistant DALI 集成简介",
                 tags: ["Home Assistant", "物联网", "Python"],
             },
             {
@@ -184,6 +214,8 @@ export const WORK_CATEGORIES: readonly WorkCategory[] = [
                 url: "https://github.com/niracler/mangashot2bot",
                 kind: "external",
                 host: "niracler/mangashot2bot",
+                preview: "/images/works/github-mangashot2bot.webp",
+                previewAlt: "GitHub 仓库 niracler/mangashot2bot 预览卡片，展示漫画台词机器人简介",
                 tags: ["TypeScript", "机器人", "漫画"],
             },
         ],
