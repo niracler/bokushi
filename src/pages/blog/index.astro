@@ -7,6 +7,9 @@ import { t } from "../../i18n/ui";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const randomHref = `${base}/random`;
+const tagsHref = `${base}/tags`;
+const toolbarLinkClass =
+    "inline-flex items-center gap-1.5 rounded-md px-2 py-2 text-sm text-muted no-underline transition-colors hover:bg-accent-tint-6 hover:text-accent focus-accent";
 ---
 
 <!doctype html>
@@ -16,95 +19,35 @@ const randomHref = `${base}/random`;
 	</head>
 	<body>
 		<Header />
-		<main id="main-content" class="page-shell max-w-5xl space-y-6">
-			<header class="blog-header">
-				<div class="blog-header__copy">
-					<h1 class="blog-header__title">{t("zh", "nav.blog")}</h1>
-					<p class="blog-header__desc">按年份归档，也可以随机翻开一篇。</p>
-				</div>
-				<a href={randomHref} class="blog-random-link focus-accent">
-					<svg
-						class="blog-random-link__icon"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.8"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M16 3h5v5" />
-						<path d="M4 20L21 3" />
-						<path d="M21 16v5h-5" />
-						<path d="M15 15l6 6" />
-						<path d="M4 4l5 5" />
-					</svg>
-					<span>随机一篇</span>
-				</a>
-			</header>
-			<PostList locale="zh" />
+		<main id="main-content" class="page-shell max-w-5xl section-stack">
+			<PostList locale="zh">
+				<Fragment slot="toolbar">
+					<a href={randomHref} class={toolbarLinkClass}>
+						<svg
+							width="15"
+							height="15"
+							class="shrink-0"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M16 3h5v5" />
+							<path d="M4 20L21 3" />
+							<path d="M21 16v5h-5" />
+							<path d="M15 15l6 6" />
+							<path d="M4 4l5 5" />
+						</svg>
+						<span>随机一篇</span>
+					</a>
+					<span aria-hidden="true" class="text-border">·</span>
+					<a href={tagsHref} class={toolbarLinkClass}>按标签浏览</a>
+				</Fragment>
+			</PostList>
 		</main>
 		<Footer />
 	</body>
 </html>
-
-<style>
-	.blog-header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: var(--space-4);
-		padding-bottom: var(--space-5);
-		border-bottom: 1px solid var(--color-border-soft);
-	}
-
-	.blog-header__copy {
-		display: grid;
-		gap: var(--space-1);
-	}
-
-	.blog-header__title {
-		margin: 0;
-		font-size: var(--font-size-2xl);
-		font-weight: 700;
-		line-height: var(--line-height-tight);
-		color: var(--color-text-primary);
-	}
-
-	.blog-header__desc {
-		margin: 0;
-		font-size: var(--font-size-sm);
-		color: var(--color-text-muted);
-	}
-
-	.blog-random-link {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4);
-		border: 1px solid var(--color-border-soft);
-		border-radius: var(--radius-full);
-		background: var(--color-bg-surface);
-		color: var(--color-text-secondary);
-		font-size: var(--font-size-sm);
-		font-weight: 500;
-		text-decoration: none;
-		transition:
-			color var(--transition-base),
-			border-color var(--transition-base),
-			background-color var(--transition-base);
-	}
-
-	.blog-random-link:hover {
-		border-color: var(--color-accent);
-		background: var(--color-accent-tint-6);
-		color: var(--color-accent);
-	}
-
-	.blog-random-link__icon {
-		width: 1rem;
-		height: 1rem;
-		flex-shrink: 0;
-	}
-</style>
