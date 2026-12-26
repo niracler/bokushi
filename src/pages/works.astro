@@ -1,29 +1,17 @@
 ---
-import { WORK_CATEGORIES, type WorkEntry } from "../data/works";
+import { WORKS } from "../data/works";
 import Page from "../layouts/Page.astro";
 
 export const prerender = true;
 
 const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
-const resolveHref = (entry: WorkEntry): string =>
-    entry.kind === "internal" ? `${baseUrl}${entry.url}` : entry.url;
 const resolveAsset = (path: string): string => `${baseUrl}${path}`;
-
-let cardIndex = 0;
-const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
-    ...category,
-    items: category.items.map((entry, itemIndex) => ({
-        entry,
-        isPriority: cardIndex++ < 2,
-        isFeatured: category.id === "specials" && itemIndex === 0,
-    })),
-}));
 ---
 
 <Page
     frontmatter={{
         title: "作品与传送门",
-        description: "收录 Niracler 的独立站点、技术分享、站内专题与开源工具。",
+        description: "收录 Niracler 部署在 Cloudflare 上的独立站点、互动工具与技术分享。",
         comments: false,
     }}
 >
@@ -31,150 +19,91 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         <header class="works-hero">
             <span class="eyebrow">WORKS &amp; PORTAL</span>
             <h1 class="works-title">作品与传送门</h1>
-            <p class="works-intro">
-                把散落在各地的小站、专题页面与开源项目收在一处，方便随时出发。
-            </p>
-            <nav aria-label="作品分类导航" class="works-jump">
-                {
-                    WORK_CATEGORIES.map((category) => (
-                        <a
-                            href={`#${category.id}`}
-                            class="pill pill--clickable works-jump-pill focus-accent"
-                        >
-                            <span>{category.title}</span>
-                            <span class="works-jump-count">{category.items.length}</span>
-                        </a>
-                    ))
-                }
-            </nav>
+            <p class="works-intro">散落在 Cloudflare 上的独立站点、互动工具与技术分享。</p>
         </header>
 
-        <div class="works-sections">
-            {
-                categoriesWithIndex.map((category) => (
-                    <section
-                        id={category.id}
-                        aria-labelledby={`heading-${category.id}`}
-                        class="works-section"
-                    >
-                        <div class="works-section-head">
-                            <span class="eyebrow">{category.eyebrow}</span>
-                            <div class="works-section-title-row">
-                                <h2 id={`heading-${category.id}`} class="works-section-title">
-                                    {category.title}
-                                </h2>
-                                <div class="works-section-rule" aria-hidden="true" />
-                            </div>
-                            <p class="works-section-desc">{category.description}</p>
-                        </div>
+        <section aria-labelledby="works-gallery-heading" class="works-gallery">
+            <h2 id="works-gallery-heading" class="sr-only">独立站点与技术分享</h2>
+            <div class="works-grid">
+                {
+                    WORKS.map((entry, index) => {
+                        const isPriority = index < 2;
+                        return (
+                            <article
+                                class="surface-card surface-card--hover-border works-card"
+                                data-work-id={entry.id}
+                            >
+                                <div class="works-card-media">
+                                    <div class="works-card-frame">
+                                        <img
+                                            src={resolveAsset(entry.preview)}
+                                            alt={entry.previewAlt}
+                                            width="1200"
+                                            height="750"
+                                            loading={isPriority ? "eager" : "lazy"}
+                                            fetchpriority={isPriority ? "high" : undefined}
+                                            decoding="async"
+                                            data-lightbox-skip
+                                            class="works-card-image"
+                                        />
+                                    </div>
+                                </div>
 
-                        <div
-                            class:list={[
-                                "works-grid",
-                                category.id === "opensource" && "works-grid--three",
-                            ]}
-                            data-category-grid={category.id}
-                        >
-                            {category.items.map(({ entry, isPriority, isFeatured }) => {
-                                const isExternal = entry.kind === "external";
-                                const href = resolveHref(entry);
-                                return (
-                                    <article
-                                        class:list={[
-                                            "surface-card surface-card--hover-border works-card",
-                                            isFeatured && "works-card--featured",
-                                        ]}
-                                        data-link-kind={entry.kind}
-                                        data-work-id={entry.id}
-                                    >
-                                        <div class="works-card-media">
-                                            <div class="works-card-frame">
-                                                <img
-                                                    src={resolveAsset(entry.preview)}
-                                                    alt={entry.previewAlt}
-                                                    width="1200"
-                                                    height="750"
-                                                    loading={isPriority ? "eager" : "lazy"}
-                                                    fetchpriority={isPriority ? "high" : undefined}
-                                                    decoding="async"
-                                                    data-lightbox-skip
-                                                    class="works-card-image"
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div class="works-card-body">
-                                            {isFeatured && (
-                                                <span class="eyebrow works-featured-eyebrow">
-                                                    精选专题
+                                <div class="works-card-body">
+                                    <div class="works-card-head">
+                                        <h3 class="works-card-title">
+                                            <a
+                                                href={entry.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="works-card-link focus-accent"
+                                            >
+                                                <span>{entry.title}</span>
+                                                <span class="sr-only">
+                                                    （站外链接，在新标签页打开）
                                                 </span>
-                                            )}
+                                            </a>
+                                        </h3>
+                                        <span class="works-card-indicator" aria-hidden="true">
+                                            ↗
+                                        </span>
+                                    </div>
 
-                                            <div class="works-card-head">
-                                                <h3 class="works-card-title">
-                                                    <a
-                                                        href={href}
-                                                        target={isExternal ? "_blank" : undefined}
-                                                        rel={
-                                                            isExternal
-                                                                ? "noopener noreferrer"
-                                                                : undefined
-                                                        }
-                                                        class="works-card-link focus-accent"
-                                                    >
-                                                        <span>{entry.title}</span>
-                                                        {isExternal && (
-                                                            <span class="sr-only">
-                                                                （站外链接，在新标签页打开）
-                                                            </span>
-                                                        )}
-                                                    </a>
-                                                </h3>
-                                                <span
-                                                    class="works-card-indicator"
-                                                    aria-hidden="true"
-                                                >
-                                                    {isExternal ? "↗" : "→"}
+                                    <p class="works-card-desc">{entry.description}</p>
+
+                                    <div class="works-card-meta">
+                                        <span class="works-host" title={entry.host}>
+                                            {entry.host}
+                                        </span>
+                                        {entry.repoUrl && (
+                                            <a
+                                                href={entry.repoUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="works-repo-link underline-link focus-accent"
+                                            >
+                                                <span>源码</span>
+                                                <span aria-hidden="true">↗</span>
+                                                <span class="sr-only">
+                                                    （GitHub 仓库，在新标签页打开）
                                                 </span>
-                                            </div>
-
-                                            <p class="works-card-desc">{entry.description}</p>
-
-                                            <div class="works-card-meta">
-                                                <span class="works-host" title={entry.host}>
-                                                    {entry.host}
-                                                </span>
-                                                {entry.repoUrl && (
-                                                    <a
-                                                        href={entry.repoUrl}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        class="works-repo-link underline-link focus-accent"
-                                                    >
-                                                        <span>源码</span>
-                                                        <span aria-hidden="true">↗</span>
-                                                        <span class="sr-only">
-                                                            （GitHub 仓库，在新标签页打开）
-                                                        </span>
-                                                    </a>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </article>
-                                );
-                            })}
-                        </div>
-                    </section>
-                ))
-            }
-        </div>
+                                            </a>
+                                        )}
+                                    </div>
+                                </div>
+                            </article>
+                        );
+                    })
+                }
+            </div>
+        </section>
     </div>
 </Page>
 
 <style>
     .works-portal {
         display: grid;
-        gap: var(--space-12);
+        gap: var(--space-8);
     }
 
     .works-hero {
@@ -201,80 +130,8 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         color: var(--color-text-secondary);
     }
 
-    .works-jump {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-        margin-top: var(--space-2);
-    }
-
-    .works-jump-pill {
-        color: var(--color-text-secondary);
-        background: var(--color-bg-surface);
-        border-color: var(--color-border);
-        text-decoration: none;
-    }
-
-    .works-jump-pill:hover {
-        opacity: 1;
-        color: var(--color-accent-dark);
-        border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
-        background: color-mix(in srgb, var(--color-accent-soft) 55%, var(--color-bg-surface));
-    }
-
-    :global(html[data-theme="dark"]) .works-jump-pill:hover {
-        color: var(--color-accent);
-    }
-
-    .works-jump-count {
-        color: var(--color-text-muted);
-        font-variant-numeric: tabular-nums;
-    }
-
-    .works-sections {
-        display: grid;
-        gap: var(--space-12);
-    }
-
-    .works-section {
-        display: grid;
-        gap: var(--space-6);
-        scroll-margin-top: var(--space-6);
-    }
-
-    .works-section-head {
-        display: grid;
-        gap: var(--space-2);
-    }
-
-    .works-section-title-row {
-        display: flex;
-        align-items: center;
-        gap: var(--space-4);
-    }
-
-    .works-section-title {
-        display: block;
-        margin: 0;
-        flex-shrink: 0;
-        font-size: var(--font-size-xl);
-        font-weight: 700;
-        line-height: var(--line-height-tight);
-        letter-spacing: -0.01em;
-        color: var(--color-text-primary);
-    }
-
-    .works-section-rule {
-        height: 1px;
-        flex: 1;
-        background: var(--color-border-soft);
-    }
-
-    .works-section-desc {
-        margin: 0;
-        font-size: var(--font-size-sm);
-        line-height: var(--line-height-relaxed);
-        color: var(--color-text-muted);
+    .works-gallery {
+        position: relative;
     }
 
     .works-grid {
@@ -286,12 +143,6 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
     @media (min-width: 720px) {
         .works-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-    }
-
-    @media (min-width: 840px) {
-        .works-grid--three {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
         }
     }
 
@@ -334,12 +185,6 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         }
     }
 
-    @media (min-width: 840px) {
-        .works-grid--three .works-card-media {
-            padding: var(--space-3);
-        }
-    }
-
     .works-card-frame {
         aspect-ratio: 16 / 10;
         width: 100%;
@@ -377,20 +222,6 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
         gap: var(--space-3);
         padding: var(--space-5);
         min-width: 0;
-    }
-
-    @media (min-width: 840px) {
-        .works-grid--three .works-card-body {
-            padding: var(--space-4);
-        }
-    }
-
-    .works-featured-eyebrow {
-        color: var(--color-accent-dark);
-    }
-
-    :global(html[data-theme="dark"]) .works-featured-eyebrow {
-        color: var(--color-accent);
     }
 
     .works-card-head {
@@ -509,35 +340,5 @@ const categoriesWithIndex = WORK_CATEGORIES.map((category) => ({
 
     .works-repo-link:hover {
         color: var(--color-link-hover);
-    }
-
-    @media (min-width: 720px) {
-        .works-card--featured {
-            grid-column: 1 / -1;
-            display: grid;
-            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-        }
-
-        .works-card--featured .works-card-media {
-            display: flex;
-            align-items: center;
-            padding: var(--space-5);
-            border-bottom: none;
-            border-right: 1px solid var(--color-border-soft);
-        }
-
-        .works-card--featured .works-card-body {
-            padding: var(--space-6);
-            gap: var(--space-4);
-        }
-
-        .works-card--featured .works-card-title {
-            font-size: var(--font-size-xl);
-        }
-
-        .works-card--featured .works-card-desc {
-            font-size: var(--font-size-base);
-            line-height: var(--line-height-base);
-        }
     }
 </style>
