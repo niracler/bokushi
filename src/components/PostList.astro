@@ -39,10 +39,23 @@ const postsByYear = posts.reduce((acc, post) => {
 }, new Map<string, typeof posts>());
 
 const groupedPosts = Array.from(postsByYear.entries());
+const hasToolbar = Astro.slots.has("toolbar");
 ---
 
 <section class="section-stack" data-no-match-text={t(locale, "postList.noMatchingPosts")}>
-	<div class="flex items-center justify-end">
+	<div
+		class:list={[
+			"flex flex-wrap items-center gap-x-4 gap-y-2",
+			hasToolbar ? "justify-between" : "justify-end",
+		]}
+	>
+		{
+			hasToolbar && (
+				<div class="flex flex-wrap items-center gap-1">
+					<slot name="toolbar" />
+				</div>
+			)
+		}
 		<label class="inline-flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-2 text-sm text-muted transition-colors hover:bg-accent-tint-6">
 			<input
 				id="filter-deepsearch"

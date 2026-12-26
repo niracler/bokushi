@@ -4,6 +4,12 @@ import Footer from "../../components/Footer.astro";
 import Header from "../../components/Header.astro";
 import PostList from "../../components/PostList.astro";
 import { t } from "../../i18n/ui";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const randomHref = `${base}/random`;
+const tagsHref = `${base}/tags`;
+const toolbarLinkClass =
+    "inline-flex items-center gap-1.5 rounded-md px-2 py-2 text-sm text-muted no-underline transition-colors hover:bg-accent-tint-6 hover:text-accent focus-accent";
 ---
 
 <!doctype html>
@@ -14,7 +20,33 @@ import { t } from "../../i18n/ui";
 	<body>
 		<Header />
 		<main id="main-content" class="page-shell max-w-5xl section-stack">
-			<PostList locale="zh" />
+			<PostList locale="zh">
+				<Fragment slot="toolbar">
+					<a href={randomHref} class={toolbarLinkClass}>
+						<svg
+							width="15"
+							height="15"
+							class="shrink-0"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M16 3h5v5" />
+							<path d="M4 20L21 3" />
+							<path d="M21 16v5h-5" />
+							<path d="M15 15l6 6" />
+							<path d="M4 4l5 5" />
+						</svg>
+						<span>随机一篇</span>
+					</a>
+					<span aria-hidden="true" class="text-border">·</span>
+					<a href={tagsHref} class={toolbarLinkClass}>按标签浏览</a>
+				</Fragment>
+			</PostList>
 		</main>
 		<Footer />
 	</body>
