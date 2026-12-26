@@ -1,0 +1,344 @@
+---
+import { WORKS } from "../data/works";
+import Page from "../layouts/Page.astro";
+
+export const prerender = true;
+
+const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
+const resolveAsset = (path: string): string => `${baseUrl}${path}`;
+---
+
+<Page
+    frontmatter={{
+        title: "作品与传送门",
+        description: "收录 Niracler 部署在 Cloudflare 上的独立站点、互动工具与技术分享。",
+        comments: false,
+    }}
+>
+    <div class="works-portal">
+        <header class="works-hero">
+            <span class="eyebrow">WORKS &amp; PORTAL</span>
+            <h1 class="works-title">作品与传送门</h1>
+            <p class="works-intro">散落在 Cloudflare 上的独立站点、互动工具与技术分享。</p>
+        </header>
+
+        <section aria-labelledby="works-gallery-heading" class="works-gallery">
+            <h2 id="works-gallery-heading" class="sr-only">独立站点与技术分享</h2>
+            <div class="works-grid">
+                {
+                    WORKS.map((entry, index) => {
+                        const isPriority = index < 2;
+                        return (
+                            <article
+                                class="surface-card surface-card--hover-border works-card"
+                                data-work-id={entry.id}
+                            >
+                                <div class="works-card-media">
+                                    <div class="works-card-frame">
+                                        <img
+                                            src={resolveAsset(entry.preview)}
+                                            alt={entry.previewAlt}
+                                            width="1200"
+                                            height="750"
+                                            loading={isPriority ? "eager" : "lazy"}
+                                            fetchpriority={isPriority ? "high" : undefined}
+                                            decoding="async"
+                                            data-lightbox-skip
+                                            class="works-card-image"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div class="works-card-body">
+                                    <div class="works-card-head">
+                                        <h3 class="works-card-title">
+                                            <a
+                                                href={entry.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="works-card-link focus-accent"
+                                            >
+                                                <span>{entry.title}</span>
+                                                <span class="sr-only">
+                                                    （站外链接，在新标签页打开）
+                                                </span>
+                                            </a>
+                                        </h3>
+                                        <span class="works-card-indicator" aria-hidden="true">
+                                            ↗
+                                        </span>
+                                    </div>
+
+                                    <p class="works-card-desc">{entry.description}</p>
+
+                                    <div class="works-card-meta">
+                                        <span class="works-host" title={entry.host}>
+                                            {entry.host}
+                                        </span>
+                                        {entry.repoUrl && (
+                                            <a
+                                                href={entry.repoUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="works-repo-link underline-link focus-accent"
+                                            >
+                                                <span>源码</span>
+                                                <span aria-hidden="true">↗</span>
+                                                <span class="sr-only">
+                                                    （GitHub 仓库，在新标签页打开）
+                                                </span>
+                                            </a>
+                                        )}
+                                    </div>
+                                </div>
+                            </article>
+                        );
+                    })
+                }
+            </div>
+        </section>
+    </div>
+</Page>
+
+<style>
+    .works-portal {
+        display: grid;
+        gap: var(--space-8);
+    }
+
+    .works-hero {
+        display: grid;
+        gap: var(--space-3);
+        padding-bottom: var(--space-6);
+        border-bottom: 1px solid var(--color-border-soft);
+    }
+
+    .works-title {
+        margin: 0;
+        font-size: var(--font-size-3xl);
+        font-weight: 700;
+        line-height: var(--line-height-tight);
+        letter-spacing: -0.01em;
+        color: var(--color-text-primary);
+    }
+
+    .works-intro {
+        margin: 0;
+        max-width: var(--measure);
+        font-size: var(--font-size-base);
+        line-height: var(--line-height-base);
+        color: var(--color-text-secondary);
+    }
+
+    .works-gallery {
+        position: relative;
+    }
+
+    .works-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-6);
+    }
+
+    @media (min-width: 720px) {
+        .works-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .works-card {
+        position: relative;
+        isolation: isolate;
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        overflow: hidden;
+        min-width: 0;
+        border: 1px solid var(--color-border);
+        box-shadow: var(--shadow-soft);
+    }
+
+    .works-card:hover {
+        border-color: color-mix(in srgb, var(--color-accent) 65%, var(--color-border));
+        box-shadow: var(--shadow-soft);
+    }
+
+    .works-card:has(.works-card-link:focus-visible) {
+        border-color: var(--color-accent);
+        outline: 2px solid var(--color-accent-soft);
+        outline-offset: 2px;
+    }
+
+    .works-card-media {
+        padding: var(--space-3);
+        background: color-mix(in srgb, var(--color-bg-muted) 62%, var(--color-border) 38%);
+        border-bottom: 1px solid var(--color-border-soft);
+    }
+
+    :global(html[data-theme="dark"]) .works-card-media {
+        background: color-mix(in srgb, var(--color-bg-muted) 68%, var(--color-border) 32%);
+    }
+
+    @media (min-width: 720px) {
+        .works-card-media {
+            padding: var(--space-4);
+        }
+    }
+
+    .works-card-frame {
+        aspect-ratio: 16 / 10;
+        width: 100%;
+        overflow: hidden;
+        border-radius: var(--radius-md);
+        border: 1px solid color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+        box-shadow: var(--shadow-soft);
+        background: var(--color-bg-surface);
+    }
+
+    :global(html[data-theme="dark"]) .works-card-frame {
+        border-color: color-mix(in srgb, var(--color-border) 78%, var(--color-text-primary) 22%);
+    }
+
+    .works-card-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: top center;
+        border-radius: 0;
+        box-shadow: none;
+        background: transparent;
+        cursor: inherit;
+    }
+
+    :global(html[data-theme="dark"]) .works-card-image {
+        filter: brightness(0.93) contrast(1.02);
+    }
+
+    .works-card-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: var(--space-3);
+        padding: var(--space-5);
+        min-width: 0;
+    }
+
+    .works-card-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-3);
+        min-width: 0;
+    }
+
+    .works-card-title {
+        position: static;
+        display: block;
+        margin: 0;
+        min-width: 0;
+        font-size: var(--font-size-lg);
+        font-weight: 700;
+        line-height: var(--line-height-tight);
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+    }
+
+    .works-card-link {
+        color: var(--color-text-primary);
+        text-decoration: none;
+        transition: color var(--transition-base);
+    }
+
+    .works-card-link::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border-radius: var(--radius-lg);
+    }
+
+    .works-card:hover .works-card-link,
+    .works-card-link:hover {
+        color: var(--color-accent-dark);
+    }
+
+    :global(html[data-theme="dark"]) .works-card:hover .works-card-link,
+    :global(html[data-theme="dark"]) .works-card-link:hover {
+        color: var(--color-accent);
+    }
+
+    .works-card-link:focus-visible {
+        outline: none;
+    }
+
+    .works-card-indicator {
+        flex-shrink: 0;
+        margin-top: 0.125rem;
+        font-size: var(--font-size-base);
+        line-height: 1;
+        color: var(--color-text-muted);
+        transition: color var(--transition-base);
+    }
+
+    .works-card:hover .works-card-indicator,
+    .works-card:has(.works-card-link:focus-visible) .works-card-indicator {
+        color: var(--color-accent-dark);
+    }
+
+    :global(html[data-theme="dark"]) .works-card:hover .works-card-indicator,
+    :global(html[data-theme="dark"])
+        .works-card:has(.works-card-link:focus-visible)
+        .works-card-indicator {
+        color: var(--color-accent);
+    }
+
+    .works-card-desc {
+        margin: 0;
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-relaxed);
+        color: var(--color-text-secondary);
+    }
+
+    .works-card-meta {
+        margin-top: auto;
+        padding-top: var(--space-3);
+        border-top: 1px solid var(--color-border-soft);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        min-width: 0;
+    }
+
+    .works-host {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family:
+            "Fira Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-compact);
+        color: var(--color-text-muted);
+    }
+
+    .works-repo-link {
+        position: relative;
+        z-index: 2;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        font-size: var(--font-size-xs);
+        font-weight: 600;
+        line-height: var(--line-height-compact);
+        color: var(--color-link);
+        white-space: nowrap;
+        transition: color var(--transition-base);
+    }
+
+    .works-repo-link:hover {
+        color: var(--color-link-hover);
+    }
+</style>
