@@ -108,6 +108,7 @@ const structuredData = serializeJsonForHtml({
 <html lang={htmlLang}>
 	<head>
 		<BaseHead title={title} description={description} image={imageSrc} type="article" hreflangAlternates={hreflangAlternates} />
+		<link rel="dns-prefetch" href="https://image.niracler.com" />
 		<script is:inline type="application/ld+json" set:html={structuredData} />
 	</head>
 

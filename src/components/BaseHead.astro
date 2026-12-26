@@ -2,7 +2,9 @@
 // Import the global.css file here so that it is included on
 // all pages through the use of the <BaseHead /> component.
 import "../styles/global.css";
+import "../styles/font-faces.css";
 import { SITE_SOCIAL_IMAGE } from "../consts";
+import { CORE_FONT_SLICE_HREF } from "../data/font-slices";
 import { getLocale, t } from "../i18n/ui";
 
 type Props = {
@@ -23,6 +25,7 @@ const {
 const locale = getLocale(Astro.currentLocale);
 const siteTitle = t(locale, "site.title");
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const coreFontPreloadHref = `${import.meta.env.BASE_URL.replace(/\/$/, "")}${CORE_FONT_SLICE_HREF}`;
 ---
 
 <!-- Global Metadata -->
@@ -75,16 +78,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 <meta name="author" content="Niracler" />
 
 <!-- Fonts -->
-<link rel="preload" as="font" type="font/woff2" href="/fonts/jf-openhuninn-2.1.subset.woff2" crossorigin />
-<style>
-    @font-face {
-        font-family: "jf-openhuninn-2.0";
-        src: url("/fonts/jf-openhuninn-2.1.subset.woff2") format("woff2");
-        font-weight: normal;
-        font-style: normal;
-        font-display: swap;
-    }
-</style>
+<link rel="preload" as="font" type="font/woff2" href={coreFontPreloadHref} crossorigin />
 
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
