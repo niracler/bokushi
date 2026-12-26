@@ -188,6 +188,7 @@ export class ChannelArchive extends DurableObject {
                 post.missingPhoto ||
                 post.photos?.length ||
                 post.video ||
+                post.sticker ||
                 post.replyInfo?.replyToThumb ||
                 post.linkPreview?.imageUrl ||
                 post.content.includes("<img") ||

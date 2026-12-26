@@ -133,6 +133,14 @@ function generateDescription(plainText, maxLength = 200) {
     return text;
 }
 
+function escapeHtmlAttr(value) {
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
+
 /**
  * Fix hashtag links to point to Telegram search
  */
@@ -161,9 +169,41 @@ export async function GET(context) {
             site: context.site,
             trailingSlash: false,
             items: channelData.posts.map((post) => {
-                const fixedContent = fixHashtagLinks(post.content, CHANNEL_USERNAME);
-                const cleanTitle = generateTitle(fixedContent);
-                const description = generateDescription(htmlToText(fixedContent));
+                let fixedContent = fixHashtagLinks(post.content, CHANNEL_USERNAME);
+                const hasText = Boolean(htmlToText(fixedContent));
+                const hasMedia = Boolean(
+                    post.photos?.length ||
+                        post.video ||
+                        post.sticker ||
+                        fixedContent.includes("<img"),
+                );
+
+                if (post.sticker) {
+                    const stickerImg = `<img src="${escapeHtmlAttr(post.sticker.url)}" alt="${escapeHtmlAttr(post.title || "贴纸")}" loading="lazy" class="telegram-post-image" />`;
+                    fixedContent = `<div class="telegram-images">${stickerImg}</div>${fixedContent}`;
+                }
+
+                const unsupportedText = post.unsupportedNotice
+                    ? /too big/i.test(post.unsupportedNotice)
+                        ? "此动态包含大体积媒体，需在 Telegram 中查看"
+                        : "此动态需在 Telegram 中查看"
+                    : "";
+
+                if (post.unsupportedNotice && !hasText && !hasMedia) {
+                    fixedContent = `<p>${unsupportedText}</p>`;
+                }
+
+                let cleanTitle = generateTitle(fixedContent);
+                if (!hasText) {
+                    if (post.sticker) {
+                        cleanTitle = "贴纸";
+                    } else if (post.unsupportedNotice && !hasMedia) {
+                        cleanTitle = unsupportedText;
+                    }
+                }
+
+                const description =
+                    generateDescription(htmlToText(fixedContent)) || (post.sticker ? "贴纸" : "");
 
                 return {
                     title: cleanTitle,
