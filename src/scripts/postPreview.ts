@@ -211,7 +211,7 @@ function showCard(
 ) {
     card.style.opacity = "1";
     card.style.visibility = "visible";
-    card.style.pointerEvents = "auto";
+    card.style.pointerEvents = "none";
     card.style.transform = "translateY(0) scale(1)";
     updatePosition(card, event, anchor);
 }
@@ -295,10 +295,12 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
     let activeSession = 0;
     let hoveredLink: HTMLAnchorElement | null = null;
     let focusedLink: HTMLAnchorElement | null = null;
+    let preferredSource: "hover" | "focus" = "hover";
     let activeAnchor: HTMLAnchorElement | null = null;
     let activeEvent: MouseEvent | FocusEvent | null = null;
     let lastPointerEvent: MouseEvent | null = null;
     let isCardVisible = false;
+    let sessionFailed = false;
 
     const isMouseEvent = (event: Event | null): event is MouseEvent =>
         event !== null && typeof MouseEvent !== "undefined" && event instanceof MouseEvent;
@@ -311,22 +313,32 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
     };
 
     const reconcile = (triggerEvent: MouseEvent | FocusEvent | null) => {
-        const nextAnchor = hoveredLink ?? focusedLink;
+        const nextAnchor =
+            preferredSource === "focus"
+                ? (focusedLink ?? hoveredLink)
+                : (hoveredLink ?? focusedLink);
 
         if (nextAnchor === activeAnchor) {
-            if (nextAnchor !== null && isMouseEvent(triggerEvent) && hoveredLink === nextAnchor) {
-                activeEvent = triggerEvent;
-                if (previewCard && isCardVisible) {
-                    updatePosition(previewCard, triggerEvent, nextAnchor);
+            if (!(nextAnchor !== null && sessionFailed && triggerEvent !== null)) {
+                if (
+                    nextAnchor !== null &&
+                    isMouseEvent(triggerEvent) &&
+                    hoveredLink === nextAnchor
+                ) {
+                    activeEvent = triggerEvent;
+                    if (previewCard && isCardVisible) {
+                        updatePosition(previewCard, triggerEvent, nextAnchor);
+                    }
                 }
+                return;
             }
-            return;
         }
 
         clearTimer();
         activeSession += 1;
         activeAnchor = nextAnchor;
         isCardVisible = false;
+        sessionFailed = false;
         if (previewCard) {
             hideCard(previewCard);
         }
@@ -337,12 +349,14 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
         }
 
         const session = activeSession;
-        const initialEvent =
-            hoveredLink === nextAnchor
-                ? isMouseEvent(triggerEvent)
-                    ? triggerEvent
-                    : lastPointerEvent
-                : triggerEvent;
+        const usingHover =
+            hoveredLink === nextAnchor &&
+            (preferredSource === "hover" || focusedLink !== nextAnchor);
+        const initialEvent = usingHover
+            ? isMouseEvent(triggerEvent)
+                ? triggerEvent
+                : lastPointerEvent
+            : triggerEvent;
         activeEvent = initialEvent;
 
         const postId = nextAnchor.dataset.postId;
@@ -366,7 +380,11 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
         }, hoverDelayMs);
 
         void loadPostMeta(metaUrl, fetchImpl).then((metaMap) => {
-            if (session !== activeSession || !metaMap) return;
+            if (session !== activeSession) return;
+            if (!metaMap) {
+                sessionFailed = true;
+                return;
+            }
             resolvedMeta = resolvePostMeta(metaMap, postId, href, origin);
             maybeShow();
         });
@@ -375,6 +393,7 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
     const handleMouseEnter = (event: Event) => {
         const target = event.currentTarget as HTMLAnchorElement;
         hoveredLink = target;
+        preferredSource = "hover";
         if (isMouseEvent(event)) {
             lastPointerEvent = event;
         }
@@ -393,6 +412,7 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
     const handleFocus = (event: Event) => {
         const target = event.currentTarget as HTMLAnchorElement;
         focusedLink = target;
+        preferredSource = "focus";
         reconcile(event as FocusEvent);
     };
 
@@ -407,8 +427,9 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
     const handleMove = (event: MouseEvent) => {
         if (hoveredLink !== event.currentTarget) return;
         lastPointerEvent = event;
+        if (activeAnchor !== hoveredLink) return;
         activeEvent = event;
-        if (previewCard && isCardVisible && activeAnchor && activeAnchor === hoveredLink) {
+        if (previewCard && isCardVisible && activeAnchor) {
             updatePosition(previewCard, event, activeAnchor);
         }
     };

@@ -629,16 +629,18 @@ test("mixed focus and pointer events on the same link keep preview active and re
             hoverDelayMs: 25,
         });
 
-        // Focus shows card
+        // Focus shows card without intercepting pointer input
         postLink.dispatch("focus");
         await delay(50);
         const card = env.getCard();
         assert.ok(card);
         assert.equal(card.style.opacity, "1");
+        assert.equal(card.style.pointerEvents, "none");
 
         // Moving pointer onto the already-focused link must not freeze mousemove or hide card
         postLink.dispatch("mouseenter", new env.FakeMouseEvent(240, 260));
         assert.equal(card.style.opacity, "1");
+        assert.equal(card.style.pointerEvents, "none");
         assert.equal(card.style.left, "260px");
 
         postLink.dispatch("mousemove", new env.FakeMouseEvent(320, 300));
@@ -656,6 +658,138 @@ test("mixed focus and pointer events on the same link keep preview active and re
         // Finally leaving pointer with no focus hides card
         postLink.dispatch("mouseleave");
         assert.equal(card.style.opacity, "0");
+    } finally {
+        env.cleanup();
+    }
+});
+
+test("newer keyboard focus overrides resting hover and newer hover switches back", async () => {
+    resetPostPreviewState();
+
+    const linkA = createFakeElement("a", {
+        href: "https://niracler.com/design",
+        attrs: { href: "/design" },
+        dataset: { postId: "zh/design" },
+    });
+    const linkB = createFakeElement("a", {
+        href: "https://niracler.com/2502",
+        attrs: { href: "/2502" },
+        dataset: { postId: "2502" },
+    });
+    const env = withFakeDom([linkA, linkB]);
+
+    const mockFetch = async () => ({
+        ok: true,
+        async json() {
+            return {
+                "zh/design": {
+                    title: "设计系统",
+                    description: "desc A",
+                    image: "https://image.niracler.com/a.png",
+                },
+                2502: {
+                    title: "2025 年 2 月",
+                    description: "desc B",
+                    image: "https://image.niracler.com/b.png",
+                },
+            };
+        },
+    });
+
+    try {
+        initPostPreview(globalThis.document, {
+            metaUrl: "/posts-meta.json",
+            fetchImpl: mockFetch,
+            hoverDelayMs: 20,
+        });
+
+        // Pointer hovers linkA
+        linkA.dispatch("mouseenter", new env.FakeMouseEvent(200, 200));
+        await delay(50);
+        const card = env.getCard();
+        assert.ok(card);
+        assert.equal(card.style.opacity, "1");
+        assert.equal(card.querySelector("#post-preview-card-title").textContent, "设计系统");
+
+        // Keyboard focus moves to linkB while pointer still rests on linkA -> switches to linkB
+        linkB.dispatch("focus");
+        assert.equal(card.style.opacity, "0");
+        // Pointer movement on resting linkA must not hijack linkB's pending focus position
+        linkA.dispatch("mousemove", new env.FakeMouseEvent(600, 400));
+        await delay(50);
+        assert.equal(card.style.opacity, "1");
+        assert.equal(card.querySelector("#post-preview-card-title").textContent, "2025 年 2 月");
+        assert.equal(card.style.left, "220px");
+
+        // Moving pointer onto linkA again switches back to linkA
+        linkA.dispatch("mouseenter", new env.FakeMouseEvent(210, 210));
+        assert.equal(card.style.opacity, "0");
+        await delay(50);
+        assert.equal(card.style.opacity, "1");
+        assert.equal(card.querySelector("#post-preview-card-title").textContent, "设计系统");
+    } finally {
+        env.cleanup();
+    }
+});
+
+test("already-focused link retries failed metadata on fresh mouseenter without requiring blur", async () => {
+    resetPostPreviewState();
+
+    const postLink = createFakeElement("a", {
+        href: "https://niracler.com/design",
+        attrs: { href: "/design" },
+        dataset: { postId: "zh/design" },
+    });
+    const env = withFakeDom([postLink]);
+
+    let attempts = 0;
+    const flakyFetch = async () => {
+        attempts += 1;
+        if (attempts === 1) {
+            throw new Error("transient failure");
+        }
+        return {
+            ok: true,
+            async json() {
+                return {
+                    "zh/design": {
+                        title: "设计系统",
+                        description: "recovered on same link",
+                        image: "https://image.niracler.com/design.png",
+                    },
+                };
+            },
+        };
+    };
+
+    try {
+        initPostPreview(globalThis.document, {
+            metaUrl: "/posts-meta.json",
+            fetchImpl: flakyFetch,
+            hoverDelayMs: 20,
+        });
+
+        // Initial focus fails transiently
+        postLink.dispatch("focus");
+        await delay(50);
+        assert.equal(attempts, 1);
+        assert.equal(env.getCard(), null);
+
+        // Mouseleave without entering does not trigger a retry
+        postLink.dispatch("mouseleave");
+        await delay(30);
+        assert.equal(attempts, 1);
+
+        // Fresh mouseenter on the still-focused link retries and renders preview
+        postLink.dispatch("mouseenter", new env.FakeMouseEvent(180, 220));
+        await delay(50);
+        assert.equal(attempts, 2);
+        assert.equal(env.getCard()?.style.opacity, "1");
+        assert.equal(env.getCard()?.style.pointerEvents, "none");
+        assert.equal(
+            env.getCard()?.querySelector("#post-preview-card-title").textContent,
+            "设计系统",
+        );
     } finally {
         env.cleanup();
     }
