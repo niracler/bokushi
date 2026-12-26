@@ -28,6 +28,7 @@ export default defineConfig({
     integrations: [
         mdx(),
         sitemap({
+            filter: (page) => new URL(page).pathname.replace(/\/$/, "") !== "/design-screenshot",
             i18n: {
                 defaultLocale: "zh",
                 locales: {
