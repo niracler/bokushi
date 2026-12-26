@@ -47,6 +47,7 @@ export async function preparePost(input: TelegramPost, copyImage: CopyImage, cop
         return result;
     }
     for (const photo of post.photos ?? []) photo.url = await image(photo.url);
+    if (post.sticker?.url) post.sticker.url = await image(post.sticker.url);
     if (post.linkPreview?.imageUrl)
         post.linkPreview.imageUrl = await image(post.linkPreview.imageUrl);
     if (post.replyInfo?.replyToThumb)

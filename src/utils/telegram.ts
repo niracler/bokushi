@@ -104,6 +104,11 @@ export interface TelegramVideoInfo {
     notSupported?: boolean;
 }
 
+export interface TelegramStickerInfo {
+    url: string;
+    paddingTopPct?: number;
+}
+
 export interface TelegramReaction {
     emoji: string;
     count: string;
@@ -126,6 +131,8 @@ export interface TelegramPost {
     albumAspectRatio?: number;
     missingPhoto?: boolean;
     video?: TelegramVideoInfo;
+    sticker?: TelegramStickerInfo;
+    unsupportedNotice?: string;
     views?: string;
     edited?: boolean;
     reactions?: TelegramReaction[];
@@ -510,6 +517,53 @@ function parseChannelHtml(html: string, channelUsername: string): ParsedBatch {
             };
         }
 
+        // Extract WebP sticker (prefer data-webp; only accept https:// background-image, never SVG shimmer placeholders)
+        let sticker: TelegramStickerInfo | undefined;
+        const $sticker = $message
+            .find(".tgme_widget_message_sticker_wrap .tgme_widget_message_sticker")
+            .first();
+        if ($sticker.length) {
+            const dataWebp = ($sticker.attr("data-webp") || "").trim();
+            let rawStickerUrl: string | undefined;
+            if (dataWebp.startsWith("https://")) {
+                rawStickerUrl = dataWebp;
+            } else {
+                const stickerStyle = $sticker.attr("style") || "";
+                const bgMatch = stickerStyle.match(/url\(['"]?([^'")]+)['"]?\)/i);
+                const bgUrl = bgMatch?.[1]?.trim();
+                if (bgUrl?.startsWith("https://")) {
+                    rawStickerUrl = bgUrl;
+                }
+            }
+            if (rawStickerUrl) {
+                const innerStyle = $sticker.find("div").first().attr("style") || "";
+                const paddingTop = Number(
+                    innerStyle.match(/padding-top:\s*([\d.]+)%/i)?.[1] ?? Number.NaN,
+                );
+                sticker = {
+                    url: getProxiedImageUrl(rawStickerUrl),
+                    ...(!Number.isNaN(paddingTop) &&
+                        paddingTop > 0 && { paddingTopPct: paddingTop }),
+                };
+            }
+        }
+
+        // Extract standalone unsupported-media notice (exclude video-player overlays and non-WebP sticker fallbacks)
+        let unsupportedNotice: string | undefined;
+        if (!sticker) {
+            const $unsupportedWrap = $message
+                .find(".message_media_not_supported_wrap")
+                .filter((_, el) => $(el).closest(".tgme_widget_message_video_player").length === 0)
+                .first();
+            if ($unsupportedWrap.length) {
+                const label = $unsupportedWrap
+                    .find(".message_media_not_supported_label")
+                    .text()
+                    .trim();
+                unsupportedNotice = label || "Please open Telegram to view this post";
+            }
+        }
+
         // Build content HTML and convert numbered lists
         let rawTextHtml = convertNumberedLists($content.html() || "");
 
@@ -642,6 +696,8 @@ function parseChannelHtml(html: string, channelUsername: string): ParsedBatch {
             ...(albumAspectRatio && { albumAspectRatio }),
             missingPhoto: missingPhoto || undefined,
             ...(video && { video }),
+            ...(sticker && { sticker }),
+            ...(unsupportedNotice && { unsupportedNotice }),
             ...(views && { views }),
             ...(edited && { edited }),
             ...(reactions.length > 0 && { reactions }),
@@ -660,7 +716,15 @@ export async function fetchTelegramPost(channel: string, id: string, fetcher = f
     if (!response.ok) throw new Error(`Telegram embed returned ${response.status}`);
     const html = await response.text();
     const post = parseChannelHtml(html, channel).posts.find((item) => item.id === id);
-    if (post?.datetime && (post.text || post.photos?.length || post.video || post.linkPreview))
+    if (
+        post?.datetime &&
+        (post.text ||
+            post.photos?.length ||
+            post.video ||
+            post.sticker ||
+            post.linkPreview ||
+            post.unsupportedNotice)
+    )
         return post;
     const message = cheerio.load(html)(".tgme_widget_message_error").text().trim();
     if (message !== "Post not found") throw new Error("Unrecognized Telegram embed");
@@ -766,7 +830,12 @@ export function detectCardType(post: TelegramPost): CardType {
     // TODO: Customize the priority order or add new signals
     if (post.forwardedFrom) return "fwd";
     if (/<pre[\s>]/i.test(post.content)) return "code";
-    if ((post.photos && post.photos.length > 0) || post.video || /<img[\s>]/i.test(post.content)) {
+    if (
+        (post.photos && post.photos.length > 0) ||
+        post.video ||
+        post.sticker ||
+        /<img[\s>]/i.test(post.content)
+    ) {
         return "photo";
     }
     if (post.linkPreview) return "link";
