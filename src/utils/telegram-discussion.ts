@@ -165,53 +165,43 @@ function parseHeaderCommentCount(text: string): number | null {
     return Number.parseInt(digits, 10);
 }
 
-/**
- * Fast regex extraction of the discussion comment count without building a DOM tree.
- * Prefers `TWidgetDiscussion.init({"comments_cnt": N, ...})` inside `<script>` tags,
- * falling back to `.tgme_post_discussion_header .js-header` `"N comment(s)"`.
- */
-export function parseTelegramDiscussionCount(html: string): number | null {
-    if (/class=["'][^"']*\btgme_widget_message_error\b/i.test(html)) {
+function extractDiscussionCount($: cheerio.CheerioAPI): number | null {
+    if ($(".tgme_widget_message_error").length > 0) {
         return null;
     }
 
-    const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-    let hasScriptTags = false;
+    const $discussion = $(".tgme_post_discussion");
+    if (
+        $discussion.hasClass("tgme_widget_messages_helper") &&
+        /not available/i.test($discussion.find(".tme_no_messages_found").text())
+    ) {
+        return null;
+    }
+
     let scriptCount: number | null = null;
-    for (const match of html.matchAll(scriptRe)) {
-        hasScriptTags = true;
-        const body = match[1];
+    $("script").each((_, el) => {
+        const body = $(el).text();
         for (const initMatch of body.matchAll(/TWidgetDiscussion\.init\(\s*(\{[\s\S]*?\})\s*\)/g)) {
             const countMatch = initMatch[1].match(/"comments_cnt"\s*:\s*(\d+)/);
             if (countMatch) {
                 scriptCount = Number.parseInt(countMatch[1], 10);
             }
         }
-    }
+    });
     if (scriptCount !== null && Number.isFinite(scriptCount)) {
         return scriptCount;
     }
 
-    if (!hasScriptTags) {
-        const inlineMatch = html.match(
-            /TWidgetDiscussion\.init\(\s*\{[^}]*"comments_cnt"\s*:\s*(\d+)/,
-        );
-        if (inlineMatch) {
-            return Number.parseInt(inlineMatch[1], 10);
-        }
-    }
+    return parseHeaderCommentCount($(".tgme_post_discussion_header .js-header").first().text());
+}
 
-    const headerMatch = html.match(
-        /class=["'][^"']*\bjs-header\b[^"']*["'][^>]*>\s*([\d,\s]+)\s+comments?\s*</i,
-    );
-    if (headerMatch) {
-        const digits = headerMatch[1].replace(/[,\s]/g, "");
-        if (/^\d+$/.test(digits)) {
-            return Number.parseInt(digits, 10);
-        }
-    }
-
-    return null;
+/**
+ * Extract the discussion comment count using cheerio HTML parsing.
+ * Prefers `TWidgetDiscussion.init({"comments_cnt": N, ...})` inside `<script>` elements,
+ * falling back to `.tgme_post_discussion_header .js-header` `"N comment(s)"`.
+ */
+export function parseTelegramDiscussionCount(html: string): number | null {
+    return extractDiscussionCount(cheerio.load(html));
 }
 
 /**
@@ -399,11 +389,7 @@ export function parseTelegramDiscussionHtml(
         });
     });
 
-    const scriptOrFastCount = parseTelegramDiscussionCount(html);
-    const headerCount = parseHeaderCommentCount(
-        $(".tgme_post_discussion_header .js-header").first().text(),
-    );
-    const parsedCount = scriptOrFastCount ?? headerCount;
+    const parsedCount = extractDiscussionCount($);
     const totalCount =
         parsedCount !== null ? Math.max(parsedCount, comments.length) : comments.length;
 

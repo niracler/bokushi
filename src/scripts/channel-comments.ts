@@ -572,6 +572,7 @@ export function initChannelComments(): void {
             const counts = payload.counts;
             if (!counts || typeof counts !== "object") return;
             for (const [id, count] of Object.entries(counts)) {
+                if (discussionCache.has(id)) continue;
                 if (typeof count !== "number" || !Number.isFinite(count) || count < 0) continue;
                 const button = buttonById.get(id);
                 if (button) updateToggleButtonCount(button, count);

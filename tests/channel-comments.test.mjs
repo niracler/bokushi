@@ -12,7 +12,7 @@ if (typeof nodeModule.registerHooks === "function") {
 
 const { fetchTelegramDiscussion, parseTelegramDiscussionCount, parseTelegramDiscussionHtml } =
     await import("../src/utils/telegram-discussion.ts");
-const { GET } = await import("../src/pages/api/channel-comments.ts");
+const { GET, handleChannelCommentsRequest } = await import("../src/pages/api/channel-comments.ts");
 
 const POST_2013_AVATAR_URL = "https://cdn5.telesco.pe/file/Y9MaKVn5VWYJvVyLWbFi4pB-avatar-test.jpg";
 const POST_2013_VIDEO_THUMB_URL =
@@ -281,14 +281,14 @@ test("sets hasMore when totalCount exceeds returned comments and handles unavail
     assert.equal(parseTelegramDiscussionCount(unavailableHtml), null);
 });
 
-test("parseTelegramDiscussionCount ignores spoofed count text in comments", () => {
+test("parseTelegramDiscussionCount ignores spoofed count text and handles malformed </script > tags", () => {
     const html = `
         <div class="tgme_post_discussion">
             <div class="tgme_widget_message" data-post-id="5">
                 <div class="tgme_widget_message_text">TWidgetDiscussion.init({"comments_cnt":9999})</div>
             </div>
         </div>
-        <script>TWidgetDiscussion.init({"comments_cnt":1,"auto_height":true});</script>
+        <script>TWidgetDiscussion.init({"comments_cnt":1,"auto_height":true});</script >
     `;
     assert.equal(parseTelegramDiscussionCount(html), 1);
 });
@@ -410,6 +410,136 @@ test("GET /api/channel-comments handles single post, batch counts, validation, a
         assert.equal(failRes.headers.get("Cache-Control"), "no-store");
         assert.equal(failRes.headers.get("X-Content-Type-Options"), "nosniff");
         assert.deepEqual(await failRes.json(), { error: "Unable to load comments" });
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+function createMemoryCache() {
+    const store = new Map();
+    return {
+        store,
+        async match(request) {
+            const stored = store.get(request.url);
+            return stored ? stored.clone() : undefined;
+        },
+        async put(request, response) {
+            store.set(request.url, response.clone());
+        },
+    };
+}
+
+test("channel-comments API caches per-post threads and warms count cache", async () => {
+    const originalFetch = globalThis.fetch;
+    const cache = createMemoryCache();
+    let fetchCalls = 0;
+
+    try {
+        globalThis.fetch = async () => {
+            fetchCalls++;
+            return new Response(POST_2013_HTML, { status: 200 });
+        };
+
+        const first = await handleChannelCommentsRequest(
+            new Request("https://blog.niracler.com/api/channel-comments?post=2013"),
+            { cache },
+        );
+        assert.equal(first.status, 200);
+        assert.equal(fetchCalls, 1);
+        const firstBody = await first.json();
+        assert.equal(firstBody.totalCount, 3);
+
+        // Verify canonical cache keys & 300s TTL headers
+        const cachedThread = cache.store.get("https://channel-comments.internal/v1/post/2013");
+        const cachedCount = cache.store.get("https://channel-comments.internal/v1/count/2013");
+        assert.ok(cachedThread);
+        assert.ok(cachedCount);
+        assert.equal(cachedThread.headers.get("Cache-Control"), "public, max-age=300");
+        assert.equal(cachedCount.headers.get("Cache-Control"), "public, max-age=300");
+
+        // Second thread fetch hits cache with 0 upstream fetches
+        const second = await handleChannelCommentsRequest(
+            new Request("https://blog.niracler.com/api/channel-comments?post=2013"),
+            { cache },
+        );
+        assert.equal(second.status, 200);
+        assert.equal(fetchCalls, 1);
+        assert.deepEqual(await second.json(), firstBody);
+
+        // Subsequent counts lookup for post 2013 reuses warmed count cache with 0 upstream fetches
+        const countRes = await handleChannelCommentsRequest(
+            new Request("https://blog.niracler.com/api/channel-comments?counts=2013"),
+            { cache },
+        );
+        assert.equal(countRes.status, 200);
+        assert.equal(fetchCalls, 1);
+        assert.deepEqual(await countRes.json(), { counts: { 2013: 3 } });
+
+        // Errors are never cached
+        globalThis.fetch = async () => {
+            fetchCalls++;
+            return new Response("upstream failure", { status: 503 });
+        };
+        const errorRes = await handleChannelCommentsRequest(
+            new Request("https://blog.niracler.com/api/channel-comments?post=2099"),
+            { cache },
+        );
+        assert.equal(errorRes.status, 502);
+        assert.equal(errorRes.headers.get("Cache-Control"), "no-store");
+        assert.equal(cache.store.has("https://channel-comments.internal/v1/post/2099"), false);
+        assert.equal(cache.store.has("https://channel-comments.internal/v1/count/2099"), false);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test("channel-comments API caches individual post counts across overlapping batches", async () => {
+    const originalFetch = globalThis.fetch;
+    const cache = createMemoryCache();
+    const fetchedUrls = [];
+
+    const post2015Html = `
+        <div class="tgme_post_discussion"></div>
+        <script>TWidgetDiscussion.init({"comments_cnt":7,"auto_height":true});</script>
+    `;
+
+    try {
+        globalThis.fetch = async (url) => {
+            fetchedUrls.push(String(url));
+            if (String(url).includes("/2013?"))
+                return new Response(POST_2013_HTML, { status: 200 });
+            if (String(url).includes("/2012?"))
+                return new Response(POST_2012_HTML, { status: 200 });
+            if (String(url).includes("/2015?")) return new Response(post2015Html, { status: 200 });
+            return new Response("fail", { status: 503 });
+        };
+
+        const batch1 = await handleChannelCommentsRequest(
+            new Request("https://blog.niracler.com/api/channel-comments?counts=2013,2012"),
+            { cache },
+        );
+        assert.equal(batch1.status, 200);
+        assert.deepEqual(await batch1.json(), { counts: { 2013: 3, 2012: 0 } });
+        assert.equal(fetchedUrls.length, 2);
+
+        // Overlapping batch reuses cached 2012 and only fetches uncached 2015
+        const batch2 = await handleChannelCommentsRequest(
+            new Request("https://blog.niracler.com/api/channel-comments?counts=2012,2015"),
+            { cache },
+        );
+        assert.equal(batch2.status, 200);
+        assert.deepEqual(await batch2.json(), { counts: { 2012: 0, 2015: 7 } });
+        assert.equal(fetchedUrls.length, 3);
+        assert.match(fetchedUrls[2], /\/2015\?embed=1&discussion=1&comments_limit=1$/);
+
+        // Third batch fully served from cache (0 additional upstream fetches)
+        const batch3 = await handleChannelCommentsRequest(
+            new Request("https://blog.niracler.com/api/channel-comments?counts=2013,2015"),
+            { cache },
+        );
+        assert.equal(batch3.status, 200);
+        assert.deepEqual(await batch3.json(), { counts: { 2013: 3, 2015: 7 } });
+        assert.equal(fetchedUrls.length, 3);
     } finally {
         globalThis.fetch = originalFetch;
     }
