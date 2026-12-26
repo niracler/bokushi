@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import * as cheerio from "cheerio";
-import { fetchTelegramChannel } from "../src/utils/telegram.ts";
+import { detectCardType, fetchTelegramChannel, fetchTelegramPost } from "../src/utils/telegram.ts";
 
 function telegramChannelHtml(messageContent, description = "Test description") {
     return `
@@ -194,4 +194,233 @@ test("Telegram parser fixes reply text override, service messages, albums, video
     } finally {
         globalThis.fetch = originalFetch;
     }
+});
+
+test("Telegram parser extracts standalone unsupported notices and fetchTelegramPost recognizes them", async () => {
+    const post2015Html = `
+        <div class="tgme_widget_message text_not_supported_wrap" data-post="tomoko_channel/2015">
+            <div class="tgme_widget_message_bubble">
+                <div class="message_media_not_supported_wrap">
+                    <div class="message_media_not_supported">
+                        <div class="message_media_not_supported_label">Please open Telegram to view this post</div>
+                        <a href="https://t.me/tomoko_channel/2015" class="message_media_view_in_telegram">VIEW IN TELEGRAM</a>
+                    </div>
+                </div>
+                <div class="tgme_widget_message_footer">
+                    <span class="tgme_widget_message_views">21</span>
+                    <a class="tgme_widget_message_date" href="https://t.me/tomoko_channel/2015">
+                        <time datetime="2026-12-26T00:08:49+00:00">00:08</time>
+                    </a>
+                </div>
+            </div>
+        </div>
+    `;
+    const channelHtml = `
+        <div class="tgme_channel_info_header_title">Tomoko RD</div>
+        <div class="tgme_widget_message_wrap">${post2015Html}</div>
+    `;
+
+    const channel = await fetchTelegramChannel(
+        "tomoko_channel",
+        { minPosts: 1 },
+        {
+            fetch: async () =>
+                new Response(channelHtml, {
+                    status: 200,
+                    headers: { "Content-Type": "text/html" },
+                }),
+        },
+    );
+    assert.equal(channel.posts.length, 1);
+    const post = channel.posts[0];
+    assert.equal(post.id, "2015");
+    assert.equal(post.unsupportedNotice, "Please open Telegram to view this post");
+    assert.equal(post.sticker, undefined);
+    assert.equal(post.text, "");
+    assert.equal(detectCardType(post), "text");
+
+    const audited = await fetchTelegramPost(
+        "tomoko_channel",
+        "2015",
+        async () =>
+            new Response(post2015Html, { status: 200, headers: { "Content-Type": "text/html" } }),
+    );
+    assert.ok(audited);
+    assert.equal(audited.id, "2015");
+    assert.equal(audited.unsupportedNotice, "Please open Telegram to view this post");
+});
+
+test("Telegram parser extracts WebP stickers without unsupportedNotice and ignores SVG shimmer", async () => {
+    const webpUrl = "https://cdn5.telesco.pe/file/18b02032b6.webp?token=test-sticker";
+    const bgStickerUrl = "https://cdn5.telesco.pe/file/bg-only.webp?token=bg";
+    const post2006Html = `
+        <div class="tgme_widget_message text_not_supported_wrap sticker_media" data-post="tomoko_channel/2006">
+            <div class="tgme_widget_message_bubble">
+                <div class="message_media_not_supported_wrap media_not_supported_cont">
+                    <div class="message_media_not_supported">
+                        <div class="message_media_not_supported_label">This media is not supported in your browser</div>
+                        <a href="https://t.me/tomoko_channel/2006" class="message_media_view_in_telegram">VIEW IN TELEGRAM</a>
+                    </div>
+                </div>
+                <div class="tgme_widget_message_sticker_wrap media_supported_cont">
+                    <i class="tgme_widget_message_sticker js-sticker_image" style="background-image:url('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=');width:255px;" data-webp="${webpUrl}">
+                        <div style="padding-top:100.39215686275%"></div>
+                    </i>
+                </div>
+                <div class="tgme_widget_message_footer">
+                    <span class="tgme_widget_message_views">98</span>
+                    <a class="tgme_widget_message_date" href="https://t.me/tomoko_channel/2006">
+                        <time datetime="2026-12-14T13:32:17+00:00">13:32</time>
+                    </a>
+                </div>
+            </div>
+        </div>
+    `;
+    const bgStickerHtml = `
+        <div class="tgme_widget_message sticker_media" data-post="tomoko_channel/2007">
+            <div class="tgme_widget_message_sticker_wrap">
+                <i class="tgme_widget_message_sticker" style="background-image:url('${bgStickerUrl}');width:256px;">
+                    <div style="padding-top:100%"></div>
+                </i>
+            </div>
+            <a class="tgme_widget_message_date"><time datetime="2026-12-14T14:00:00+00:00">14:00</time></a>
+        </div>
+    `;
+    const channelHtml = `
+        <div class="tgme_channel_info_header_title">Tomoko RD</div>
+        <div class="tgme_widget_message_wrap">${post2006Html}</div>
+        <div class="tgme_widget_message_wrap">${bgStickerHtml}</div>
+    `;
+
+    const channel = await fetchTelegramChannel(
+        "tomoko_channel",
+        { minPosts: 1 },
+        {
+            fetch: async () =>
+                new Response(channelHtml, {
+                    status: 200,
+                    headers: { "Content-Type": "text/html" },
+                }),
+        },
+    );
+    assert.equal(channel.posts.length, 2);
+
+    const stickerPost = channel.posts.find((p) => p.id === "2006");
+    assert.ok(stickerPost);
+    assert.equal(stickerPost.sticker?.url, `/api/image-proxy?url=${encodeURIComponent(webpUrl)}`);
+    assert.equal(stickerPost.sticker?.paddingTopPct, 100.39215686275);
+    assert.equal(stickerPost.unsupportedNotice, undefined);
+    assert.equal(stickerPost.content, "");
+    assert.equal(detectCardType(stickerPost), "photo");
+
+    const bgPost = channel.posts.find((p) => p.id === "2007");
+    assert.ok(bgPost);
+    assert.equal(bgPost.sticker?.url, `/api/image-proxy?url=${encodeURIComponent(bgStickerUrl)}`);
+    assert.equal(bgPost.sticker?.paddingTopPct, 100);
+    assert.equal(bgPost.unsupportedNotice, undefined);
+
+    const audited = await fetchTelegramPost(
+        "tomoko_channel",
+        "2006",
+        async () =>
+            new Response(post2006Html, { status: 200, headers: { "Content-Type": "text/html" } }),
+    );
+    assert.ok(audited);
+    assert.equal(audited.sticker?.url, `/api/image-proxy?url=${encodeURIComponent(webpUrl)}`);
+    assert.equal(audited.unsupportedNotice, undefined);
+});
+
+test("Telegram parser degrades stickers without https image URL to unsupportedNotice", async () => {
+    const tgsHtml = `
+        <div class="tgme_channel_info_header_title">Tomoko RD</div>
+        <div class="tgme_widget_message_wrap">
+            <div class="tgme_widget_message text_not_supported_wrap sticker_media" data-post="tomoko_channel/2008">
+                <div class="message_media_not_supported_wrap media_not_supported_cont">
+                    <div class="message_media_not_supported">
+                        <div class="message_media_not_supported_label">This media is not supported in your browser</div>
+                    </div>
+                </div>
+                <div class="tgme_widget_message_sticker_wrap media_supported_cont">
+                    <i class="tgme_widget_message_sticker js-sticker_image" style="background-image:url('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=');width:255px;">
+                        <div style="padding-top:100%"></div>
+                    </i>
+                </div>
+                <a class="tgme_widget_message_date"><time datetime="2026-12-15T10:00:00+00:00">10:00</time></a>
+            </div>
+        </div>
+    `;
+
+    const channel = await fetchTelegramChannel(
+        "tomoko_channel",
+        { minPosts: 1 },
+        {
+            fetch: async () =>
+                new Response(tgsHtml, { status: 200, headers: { "Content-Type": "text/html" } }),
+        },
+    );
+    assert.equal(channel.posts.length, 1);
+    const post = channel.posts[0];
+    assert.equal(post.sticker, undefined);
+    assert.equal(post.unsupportedNotice, "This media is not supported in your browser");
+});
+
+test("Telegram parser ignores nested unsupported notices inside video players", async () => {
+    const videosHtml = `
+        <div class="tgme_channel_info_header_title">Tomoko RD</div>
+        <div class="tgme_widget_message_wrap">
+            <div class="tgme_widget_message text_not_supported_wrap" data-post="tomoko_channel/1995">
+                <a class="tgme_widget_message_video_player js-message_video_player" href="https://t.me/tomoko_channel/1995">
+                    <i class="tgme_widget_message_video_thumb" style="background-image:url('https://cdn5.telesco.pe/file/v1995.jpg')"></i>
+                    <div class="tgme_widget_message_video_wrap" style="width:720px;padding-top:56.11%">
+                        <video src="https://cdn5.telesco.pe/file/1995.mp4?token=abc" class="tgme_widget_message_video"></video>
+                    </div>
+                    <time class="message_video_duration">1:06</time>
+                    <div class="message_media_not_supported_wrap">
+                        <div class="message_media_not_supported">
+                            <div class="message_media_not_supported_label">This media is not supported in your browser</div>
+                        </div>
+                    </div>
+                </a>
+                <div class="tgme_widget_message_text">Remembering Jun Maeda</div>
+                <a class="tgme_widget_message_date"><time datetime="2026-12-08T12:35:56+00:00">12:35</time></a>
+            </div>
+        </div>
+        <div class="tgme_widget_message_wrap">
+            <div class="tgme_widget_message text_not_supported_wrap" data-post="tomoko_channel/2012">
+                <a class="tgme_widget_message_video_player not_supported js-message_video_player" href="https://t.me/tomoko_channel/2012">
+                    <i class="tgme_widget_message_video_thumb" style="background-image:url('https://cdn5.telesco.pe/file/v2012.jpg')"></i>
+                    <div class="tgme_widget_message_video_wrap" style="width:1728px;padding-top:62.5%"></div>
+                    <time class="message_video_duration">3:59</time>
+                    <div class="message_media_not_supported_wrap">
+                        <div class="message_media_not_supported">
+                            <div class="message_media_not_supported_label">Media is too big</div>
+                        </div>
+                    </div>
+                </a>
+                <div class="tgme_widget_message_text">Big video caption</div>
+                <a class="tgme_widget_message_date"><time datetime="2026-12-23T06:54:38+00:00">06:54</time></a>
+            </div>
+        </div>
+    `;
+
+    const channel = await fetchTelegramChannel(
+        "tomoko_channel",
+        { minPosts: 1 },
+        {
+            fetch: async () =>
+                new Response(videosHtml, { status: 200, headers: { "Content-Type": "text/html" } }),
+        },
+    );
+    assert.equal(channel.posts.length, 2);
+
+    const playable = channel.posts.find((p) => p.id === "1995");
+    assert.ok(playable?.video);
+    assert.equal(playable.video.notSupported, false);
+    assert.equal(playable.unsupportedNotice, undefined);
+
+    const tooBig = channel.posts.find((p) => p.id === "2012");
+    assert.ok(tooBig?.video);
+    assert.equal(tooBig.video.notSupported, true);
+    assert.equal(tooBig.video.duration, "3:59");
+    assert.equal(tooBig.unsupportedNotice, undefined);
 });
