@@ -443,20 +443,99 @@ test("mouseleave before fetch or hover delay resolves keeps card hidden and avoi
     }
 });
 
-test("loadPostMeta gracefully handles non-OK and network errors without uncaught rejections", async () => {
+test("loadPostMeta gracefully handles non-OK and network errors and retries after transient failure", async () => {
     resetPostPreviewState();
-    const nonOkResult = await loadPostMeta("/posts-meta-500.json", async () => ({
-        ok: false,
-        status: 500,
-    }));
-    assert.equal(nonOkResult, null);
 
+    // Non-OK clears cache so a retry succeeds
+    let attempts = 0;
+    const flakyHttpFetch = async () => {
+        attempts += 1;
+        if (attempts === 1) {
+            return { ok: false, status: 503 };
+        }
+        return {
+            ok: true,
+            async json() {
+                return {
+                    "zh/design": {
+                        title: "设计系统",
+                        description: "recovered",
+                        image: "https://image.niracler.com/design.png",
+                    },
+                };
+            },
+        };
+    };
+
+    assert.equal(await loadPostMeta("/posts-meta-flaky.json", flakyHttpFetch), null);
+    const recovered = await loadPostMeta("/posts-meta-flaky.json", flakyHttpFetch);
+    assert.equal(recovered?.["zh/design"]?.title, "设计系统");
+    // Once succeeded, subsequent calls reuse the cached promise
+    const cached = await loadPostMeta("/posts-meta-flaky.json", flakyHttpFetch);
+    assert.equal(cached?.["zh/design"]?.title, "设计系统");
+    assert.equal(attempts, 2);
+
+    // Thrown network error also clears cache so a subsequent hover retries and displays preview
     resetPostPreviewState();
-    const networkErrResult = await loadPostMeta("/posts-meta-err.json", async () => {
-        throw new Error("offline");
+    const postLink = createFakeElement("a", {
+        href: "https://niracler.com/design",
+        attrs: { href: "/design" },
+        dataset: { postId: "zh/design" },
     });
-    assert.equal(networkErrResult, null);
-    resetPostPreviewState();
+    const env = withFakeDom([postLink]);
+
+    let hoverFetches = 0;
+    const flakyNetworkFetch = async () => {
+        hoverFetches += 1;
+        if (hoverFetches === 1) {
+            throw new Error("transient offline");
+        }
+        return {
+            ok: true,
+            async json() {
+                return {
+                    "zh/design": {
+                        title: "设计系统",
+                        description: "retry ok",
+                        image: "https://image.niracler.com/design.png",
+                    },
+                };
+            },
+        };
+    };
+
+    try {
+        initPostPreview(globalThis.document, {
+            metaUrl: "/posts-meta.json",
+            fetchImpl: flakyNetworkFetch,
+            hoverDelayMs: 20,
+        });
+
+        // First hover fails transiently -> card stays hidden
+        postLink.dispatch("mouseenter", new env.FakeMouseEvent(150, 200));
+        await delay(50);
+        assert.equal(hoverFetches, 1);
+        assert.equal(env.getCard(), null);
+        postLink.dispatch("mouseleave");
+
+        // Second hover retries fetch -> succeeds and shows preview card
+        postLink.dispatch("mouseenter", new env.FakeMouseEvent(160, 210));
+        await delay(50);
+        assert.equal(hoverFetches, 2);
+        assert.equal(env.getCard()?.style.opacity, "1");
+        assert.equal(
+            env.getCard()?.querySelector("#post-preview-card-title").textContent,
+            "设计系统",
+        );
+        postLink.dispatch("mouseleave");
+
+        // Third hover uses memoized successful result without another fetch
+        postLink.dispatch("mouseenter", new env.FakeMouseEvent(170, 220));
+        await delay(50);
+        assert.equal(hoverFetches, 2);
+    } finally {
+        env.cleanup();
+    }
 });
 
 test("PostPreviewSetup.astro no longer embeds inline #all-posts-meta JSON", () => {

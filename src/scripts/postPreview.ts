@@ -75,24 +75,42 @@ export function loadPostMeta(
         return cachedMetaPromise;
     }
 
-    cachedMetaUrl = metaUrl;
-    cachedMetaPromise = (async () => {
+    let failed = false;
+    const clearFailedCache = () => {
+        failed = true;
+        if (cachedMetaPromise === promise) {
+            cachedMetaPromise = null;
+            cachedMetaUrl = null;
+        }
+    };
+
+    const promise: Promise<PostMetaMap | null> = (async () => {
         try {
             const response = await fetchImpl(metaUrl, {
                 headers: { Accept: "application/json" },
             });
-            if (!response.ok) return null;
+            if (!response.ok) {
+                clearFailedCache();
+                return null;
+            }
             const data = (await response.json()) as unknown;
             if (!data || typeof data !== "object" || Array.isArray(data)) {
+                clearFailedCache();
                 return null;
             }
             return data as PostMetaMap;
         } catch {
+            clearFailedCache();
             return null;
         }
     })();
 
-    return cachedMetaPromise;
+    if (!failed) {
+        cachedMetaUrl = metaUrl;
+        cachedMetaPromise = promise;
+    }
+
+    return promise;
 }
 
 export function resetPostPreviewState() {
