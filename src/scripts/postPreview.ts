@@ -204,7 +204,11 @@ function updatePreviewContent(card: HTMLElement, meta: PostMeta, isCurrent: () =
     }
 }
 
-function showCard(card: HTMLElement, event: MouseEvent | FocusEvent, anchor: HTMLAnchorElement) {
+function showCard(
+    card: HTMLElement,
+    event: MouseEvent | FocusEvent | null,
+    anchor: HTMLAnchorElement,
+) {
     card.style.opacity = "1";
     card.style.visibility = "visible";
     card.style.pointerEvents = "auto";
@@ -221,7 +225,7 @@ function hideCard(card: HTMLElement) {
 
 function updatePosition(
     card: HTMLElement,
-    event: MouseEvent | FocusEvent,
+    event: MouseEvent | FocusEvent | null,
     anchor?: HTMLAnchorElement,
 ) {
     const cardWidth = 300;
@@ -289,9 +293,15 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
     let previewCard: HTMLElement | null = null;
     let hoverTimeout: number | null = null;
     let activeSession = 0;
+    let hoveredLink: HTMLAnchorElement | null = null;
+    let focusedLink: HTMLAnchorElement | null = null;
     let activeAnchor: HTMLAnchorElement | null = null;
     let activeEvent: MouseEvent | FocusEvent | null = null;
+    let lastPointerEvent: MouseEvent | null = null;
     let isCardVisible = false;
+
+    const isMouseEvent = (event: Event | null): event is MouseEvent =>
+        event !== null && typeof MouseEvent !== "undefined" && event instanceof MouseEvent;
 
     const clearTimer = () => {
         if (hoverTimeout !== null) {
@@ -300,17 +310,43 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
         }
     };
 
-    const handleEnter = (event: Event) => {
-        const target = event.currentTarget as HTMLAnchorElement;
-        const postId = target.dataset.postId;
-        const href = target.href || target.getAttribute("href") || "";
+    const reconcile = (triggerEvent: MouseEvent | FocusEvent | null) => {
+        const nextAnchor = hoveredLink ?? focusedLink;
+
+        if (nextAnchor === activeAnchor) {
+            if (nextAnchor !== null && isMouseEvent(triggerEvent) && hoveredLink === nextAnchor) {
+                activeEvent = triggerEvent;
+                if (previewCard && isCardVisible) {
+                    updatePosition(previewCard, triggerEvent, nextAnchor);
+                }
+            }
+            return;
+        }
 
         clearTimer();
         activeSession += 1;
-        const session = activeSession;
-        activeAnchor = target;
-        activeEvent = event as MouseEvent | FocusEvent;
+        activeAnchor = nextAnchor;
         isCardVisible = false;
+        if (previewCard) {
+            hideCard(previewCard);
+        }
+
+        if (!nextAnchor) {
+            activeEvent = null;
+            return;
+        }
+
+        const session = activeSession;
+        const initialEvent =
+            hoveredLink === nextAnchor
+                ? isMouseEvent(triggerEvent)
+                    ? triggerEvent
+                    : lastPointerEvent
+                : triggerEvent;
+        activeEvent = initialEvent;
+
+        const postId = nextAnchor.dataset.postId;
+        const href = nextAnchor.href || nextAnchor.getAttribute("href") || "";
 
         let delayElapsed = false;
         let resolvedMeta: PostMeta | null | undefined;
@@ -319,7 +355,7 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
             if (session !== activeSession || !delayElapsed || !resolvedMeta) return;
             previewCard = ensurePreviewCard();
             updatePreviewContent(previewCard, resolvedMeta, () => session === activeSession);
-            showCard(previewCard, activeEvent ?? (event as MouseEvent | FocusEvent), target);
+            showCard(previewCard, activeEvent ?? initialEvent, nextAnchor);
             isCardVisible = true;
         };
 
@@ -336,29 +372,52 @@ export function initPostPreview(root: ParentNode = document, options: PostPrevie
         });
     };
 
-    const handleLeave = () => {
-        activeSession += 1;
-        activeAnchor = null;
-        activeEvent = null;
-        isCardVisible = false;
-        clearTimer();
-        if (previewCard) {
-            hideCard(previewCard);
+    const handleMouseEnter = (event: Event) => {
+        const target = event.currentTarget as HTMLAnchorElement;
+        hoveredLink = target;
+        if (isMouseEvent(event)) {
+            lastPointerEvent = event;
         }
+        reconcile(event as MouseEvent);
+    };
+
+    const handleMouseLeave = (event: Event) => {
+        const target = event.currentTarget as HTMLAnchorElement;
+        if (hoveredLink === target) {
+            hoveredLink = null;
+            lastPointerEvent = null;
+        }
+        reconcile(null);
+    };
+
+    const handleFocus = (event: Event) => {
+        const target = event.currentTarget as HTMLAnchorElement;
+        focusedLink = target;
+        reconcile(event as FocusEvent);
+    };
+
+    const handleBlur = (event: Event) => {
+        const target = event.currentTarget as HTMLAnchorElement;
+        if (focusedLink === target) {
+            focusedLink = null;
+        }
+        reconcile(null);
     };
 
     const handleMove = (event: MouseEvent) => {
+        if (hoveredLink !== event.currentTarget) return;
+        lastPointerEvent = event;
         activeEvent = event;
-        if (previewCard && isCardVisible) {
-            updatePosition(previewCard, event, activeAnchor ?? undefined);
+        if (previewCard && isCardVisible && activeAnchor && activeAnchor === hoveredLink) {
+            updatePosition(previewCard, event, activeAnchor);
         }
     };
 
     links.forEach((link) => {
-        link.addEventListener("mouseenter", handleEnter);
-        link.addEventListener("mouseleave", handleLeave);
-        link.addEventListener("focus", handleEnter);
-        link.addEventListener("blur", handleLeave);
+        link.addEventListener("mouseenter", handleMouseEnter);
+        link.addEventListener("mouseleave", handleMouseLeave);
+        link.addEventListener("focus", handleFocus);
+        link.addEventListener("blur", handleBlur);
         link.addEventListener("mousemove", handleMove);
     });
 }

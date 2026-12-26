@@ -69,7 +69,10 @@ function createFakeElement(tagName, attrs = {}) {
         },
         dispatch(type, extra = {}) {
             const handlers = listeners.get(type) ?? [];
-            const event = { currentTarget: element, type, ...extra };
+            const event =
+                extra && typeof extra === "object" && extra.constructor !== Object
+                    ? Object.assign(extra, { currentTarget: element, type })
+                    : { currentTarget: element, type, ...extra };
             for (const handler of handlers) {
                 handler(event);
             }
@@ -533,6 +536,126 @@ test("loadPostMeta gracefully handles non-OK and network errors and retries afte
         postLink.dispatch("mouseenter", new env.FakeMouseEvent(170, 220));
         await delay(50);
         assert.equal(hoverFetches, 2);
+    } finally {
+        env.cleanup();
+    }
+});
+
+test("jumping directly to a link without metadata hides the stale preview card", async () => {
+    resetPostPreviewState();
+
+    const postLink = createFakeElement("a", {
+        href: "https://niracler.com/design",
+        attrs: { href: "/design" },
+        dataset: { postId: "zh/design" },
+    });
+    const noMetaLink = createFakeElement("a", {
+        href: "https://niracler.com/privacy",
+        attrs: { href: "/privacy" },
+    });
+    const env = withFakeDom([postLink, noMetaLink]);
+
+    const mockFetch = async () => ({
+        ok: true,
+        async json() {
+            return {
+                "zh/design": {
+                    title: "设计系统",
+                    description: "关于设计系统",
+                    image: "https://image.niracler.com/design.png",
+                },
+            };
+        },
+    });
+
+    try {
+        initPostPreview(globalThis.document, {
+            metaUrl: "/posts-meta.json",
+            fetchImpl: mockFetch,
+            hoverDelayMs: 20,
+        });
+
+        // Show card on postLink via focus
+        postLink.dispatch("focus");
+        await delay(50);
+        assert.equal(env.getCard()?.style.opacity, "1");
+
+        // Hover directly onto a link without metadata (without prior blur/mouseleave)
+        noMetaLink.dispatch("mouseenter", new env.FakeMouseEvent(300, 300));
+        assert.equal(
+            env.getCard()?.style.opacity,
+            "0",
+            "stale preview card must hide immediately on switching to a new link",
+        );
+
+        await delay(50);
+        assert.equal(
+            env.getCard()?.style.opacity,
+            "0",
+            "preview card must remain hidden when new link has no metadata",
+        );
+    } finally {
+        env.cleanup();
+    }
+});
+
+test("mixed focus and pointer events on the same link keep preview active and responsive", async () => {
+    resetPostPreviewState();
+
+    const postLink = createFakeElement("a", {
+        href: "https://niracler.com/design",
+        attrs: { href: "/design" },
+        dataset: { postId: "zh/design" },
+    });
+    const env = withFakeDom([postLink]);
+
+    const mockFetch = async () => ({
+        ok: true,
+        async json() {
+            return {
+                "zh/design": {
+                    title: "设计系统",
+                    description: "关于设计系统",
+                    image: "https://image.niracler.com/design.png",
+                },
+            };
+        },
+    });
+
+    try {
+        initPostPreview(globalThis.document, {
+            metaUrl: "/posts-meta.json",
+            fetchImpl: mockFetch,
+            hoverDelayMs: 25,
+        });
+
+        // Focus shows card
+        postLink.dispatch("focus");
+        await delay(50);
+        const card = env.getCard();
+        assert.ok(card);
+        assert.equal(card.style.opacity, "1");
+
+        // Moving pointer onto the already-focused link must not freeze mousemove or hide card
+        postLink.dispatch("mouseenter", new env.FakeMouseEvent(240, 260));
+        assert.equal(card.style.opacity, "1");
+        assert.equal(card.style.left, "260px");
+
+        postLink.dispatch("mousemove", new env.FakeMouseEvent(320, 300));
+        assert.equal(card.style.left, "340px");
+
+        // Leaving pointer while still focused keeps card visible
+        postLink.dispatch("mouseleave");
+        assert.equal(card.style.opacity, "1");
+
+        // Re-hover then blur while still hovered keeps card visible
+        postLink.dispatch("mouseenter", new env.FakeMouseEvent(360, 310));
+        postLink.dispatch("blur");
+        assert.equal(card.style.opacity, "1");
+
+        // Finally leaving pointer with no focus hides card
+        postLink.dispatch("mouseleave");
+        assert.equal(card.style.opacity, "0");
     } finally {
         env.cleanup();
     }
