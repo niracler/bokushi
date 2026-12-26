@@ -166,9 +166,11 @@ const currentMonthLabel = dayGroups[0]?.monthLabel;
 </html>
 
 <script>
+  import { initChannelComments } from "../../scripts/channel-comments";
   import { localizeChannelDates } from "../../scripts/channel-local-time";
 
   localizeChannelDates();
+  initChannelComments();
 
   const intro = document.querySelector<HTMLDetailsElement>('.channel-intro');
   if (intro) {
