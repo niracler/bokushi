@@ -1,0 +1,471 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as nodeModule from "node:module";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+import { load, resolve } from "./extensionless-typescript-loader.mjs";
+
+if (typeof nodeModule.registerHooks === "function") {
+    nodeModule.registerHooks({ load, resolve });
+} else {
+    nodeModule.register("./extensionless-typescript-loader.mjs", import.meta.url);
+}
+
+const { DEFAULT_POST_SOCIAL_IMAGE } = await import("../src/consts.ts");
+const { buildPostMetaMap } = await import("../src/utils/postMeta.ts");
+const {
+    initPostPreview,
+    loadPostMeta,
+    parsePostIdFromHref,
+    resetPostPreviewState,
+    resolvePostMeta,
+} = await import("../src/scripts/postPreview.ts");
+
+function createFakeClassList(initial = []) {
+    const set = new Set(initial);
+    return {
+        add: (...names) => {
+            for (const n of names) set.add(n);
+        },
+        remove: (...names) => {
+            for (const n of names) set.delete(n);
+        },
+        contains: (name) => set.has(name),
+    };
+}
+
+function createFakeElement(tagName, attrs = {}) {
+    const listeners = new Map();
+    const element = {
+        tagName: tagName.toUpperCase(),
+        id: attrs.id ?? "",
+        className: attrs.className ?? "",
+        classList: createFakeClassList(),
+        dataset: { ...(attrs.dataset ?? {}) },
+        style: {},
+        textContent: "",
+        src: "",
+        alt: "",
+        offsetHeight: 240,
+        _attrs: { ...(attrs.attrs ?? {}) },
+        _closestMatches: new Set(attrs.closestMatches ?? []),
+        _childrenById: new Map(),
+        href: attrs.href ?? "",
+        getAttribute(name) {
+            return this._attrs[name] ?? (name === "href" ? this.href : null);
+        },
+        closest(selector) {
+            return this._closestMatches.has(selector) ? {} : null;
+        },
+        getBoundingClientRect() {
+            return { left: 100, right: 200, top: 120, bottom: 140, width: 100, height: 20 };
+        },
+        addEventListener(type, handler) {
+            const list = listeners.get(type) ?? [];
+            list.push(handler);
+            listeners.set(type, list);
+        },
+        dispatch(type, extra = {}) {
+            const handlers = listeners.get(type) ?? [];
+            const event = { currentTarget: element, type, ...extra };
+            for (const handler of handlers) {
+                handler(event);
+            }
+        },
+        listenerCount(type) {
+            return (listeners.get(type) ?? []).length;
+        },
+        querySelector(selector) {
+            if (selector.startsWith("#")) {
+                return this._childrenById.get(selector.slice(1)) ?? null;
+            }
+            return null;
+        },
+        set innerHTML(_html) {
+            const prefix = this.id || "post-preview-card";
+            this._childrenById.set(
+                `${prefix}-image`,
+                createFakeElement("img", { id: `${prefix}-image` }),
+            );
+            this._childrenById.set(
+                `${prefix}-no-image`,
+                createFakeElement("div", { id: `${prefix}-no-image` }),
+            );
+            this._childrenById.set(
+                `${prefix}-title`,
+                createFakeElement("h5", { id: `${prefix}-title` }),
+            );
+            this._childrenById.set(
+                `${prefix}-description`,
+                createFakeElement("p", { id: `${prefix}-description` }),
+            );
+        },
+    };
+    return element;
+}
+
+function withFakeDom(anchors, options = {}) {
+    const prevWindow = globalThis.window;
+    const prevDocument = globalThis.document;
+    const prevImage = globalThis.Image;
+    const prevMouseEvent = globalThis.MouseEvent;
+
+    const elementsById = new Map();
+    const imageLoads = [];
+    const { isCoarse = false, isSmallViewport = false } = options;
+
+    class FakeMouseEvent {
+        constructor(clientX = 120, clientY = 180) {
+            this.clientX = clientX;
+            this.clientY = clientY;
+        }
+    }
+
+    class FakeImage {
+        constructor() {
+            this._src = "";
+            this.onload = null;
+            this.onerror = null;
+        }
+        set src(value) {
+            this._src = value;
+            imageLoads.push(value);
+            queueMicrotask(() => this.onload?.());
+        }
+        get src() {
+            return this._src;
+        }
+    }
+
+    const fakeDocument = {
+        documentElement: { lang: "zh-CN" },
+        body: {
+            appendChild(el) {
+                if (el.id) elementsById.set(el.id, el);
+            },
+        },
+        getElementById(id) {
+            return elementsById.get(id) ?? null;
+        },
+        createElement(tag) {
+            return createFakeElement(tag);
+        },
+        querySelectorAll(selector) {
+            return selector === "a" ? anchors : [];
+        },
+    };
+
+    const fakeWindow = {
+        location: { origin: "https://niracler.com" },
+        innerWidth: 1440,
+        innerHeight: 900,
+        matchMedia(query) {
+            if (query === "(pointer: coarse)") return { matches: isCoarse };
+            if (query === "(max-width: 1024px)") return { matches: isSmallViewport };
+            return { matches: false };
+        },
+        setTimeout: globalThis.setTimeout.bind(globalThis),
+        clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+
+    globalThis.window = fakeWindow;
+    globalThis.document = fakeDocument;
+    globalThis.Image = FakeImage;
+    globalThis.MouseEvent = FakeMouseEvent;
+
+    return {
+        imageLoads,
+        FakeMouseEvent,
+        getCard: () => elementsById.get("post-preview-card") ?? null,
+        cleanup() {
+            globalThis.window = prevWindow;
+            globalThis.document = prevDocument;
+            globalThis.Image = prevImage;
+            globalThis.MouseEvent = prevMouseEvent;
+            resetPostPreviewState();
+        },
+    };
+}
+
+test("buildPostMetaMap normalizes blog, monthly, and til entries with fallback image and description", () => {
+    const meta = buildPostMetaMap([
+        {
+            id: "zh/design",
+            body: "这是一篇关于设计系统的正文内容。",
+            data: {
+                title: "设计系统",
+                socialImage: "https://image.niracler.com/design.png",
+            },
+        },
+        {
+            id: "2502",
+            body: "月记正文",
+            data: {
+                title: "2025 年 2 月",
+                description: "二月摘要",
+            },
+        },
+        {
+            id: "2025-12-01-claude-skill",
+            body: "",
+            data: {
+                title: "Claude Skill",
+            },
+        },
+    ]);
+
+    assert.deepEqual(meta["zh/design"], {
+        title: "设计系统",
+        description: "这是一篇关于设计系统的正文内容。",
+        image: "https://image.niracler.com/design.png",
+    });
+    assert.deepEqual(meta["2502"], {
+        title: "2025 年 2 月",
+        description: "二月摘要",
+        image: DEFAULT_POST_SOCIAL_IMAGE,
+    });
+    assert.deepEqual(meta["2025-12-01-claude-skill"], {
+        title: "Claude Skill",
+        description: "暂无描述",
+        image: DEFAULT_POST_SOCIAL_IMAGE,
+    });
+});
+
+test("parsePostIdFromHref and resolvePostMeta match slashless, slashed, and data-post-id links consistently", () => {
+    const origin = "https://niracler.com";
+    const metaMap = {
+        "zh/design": {
+            title: "设计",
+            description: "d1",
+            image: "https://image.niracler.com/1.png",
+        },
+        "en/about": {
+            title: "About",
+            description: "d2",
+            image: "https://image.niracler.com/2.png",
+        },
+        2502: { title: "二月", description: "d3", image: "https://image.niracler.com/3.png" },
+    };
+
+    assert.equal(parsePostIdFromHref("/2502", origin), "2502");
+    assert.equal(parsePostIdFromHref("/2502/", origin), "2502");
+    assert.equal(parsePostIdFromHref("/en/about", origin), "en/about");
+    assert.equal(parsePostIdFromHref("/en/about/", origin), "en/about");
+    assert.equal(parsePostIdFromHref("https://example.com/2502", origin), null);
+    assert.equal(parsePostIdFromHref("/", origin), null);
+    assert.equal(parsePostIdFromHref("/rss.xml", origin), null);
+    assert.equal(parsePostIdFromHref("mailto:i@niracler.com", origin), null);
+
+    assert.equal(resolvePostMeta(metaMap, "zh/design", "/design", origin)?.title, "设计");
+    assert.equal(resolvePostMeta(metaMap, undefined, "/design", origin)?.title, "设计");
+    assert.equal(resolvePostMeta(metaMap, undefined, "/design/", origin)?.title, "设计");
+    assert.equal(resolvePostMeta(metaMap, undefined, "/2502", origin)?.title, "二月");
+    assert.equal(resolvePostMeta(metaMap, undefined, "/2502/", origin)?.title, "二月");
+    assert.equal(resolvePostMeta(metaMap, undefined, "/en/about", origin)?.title, "About");
+    assert.equal(resolvePostMeta(metaMap, undefined, "/en/about/", origin)?.title, "About");
+    assert.equal(resolvePostMeta(metaMap, undefined, "/toString", origin), null);
+});
+
+test("initPostPreview does zero eager image preloading and lazily fetches /posts-meta.json once on first hover", async () => {
+    resetPostPreviewState();
+
+    const postLink1 = createFakeElement("a", {
+        href: "https://niracler.com/design",
+        attrs: { href: "/design" },
+        dataset: { postId: "zh/design" },
+    });
+    const postLink2 = createFakeElement("a", {
+        href: "https://niracler.com/2502",
+        attrs: { href: "/2502" },
+        dataset: { postId: "2502" },
+    });
+    const excludedNoPreview = createFakeElement("a", {
+        href: "https://niracler.com/about",
+        attrs: { href: "/about" },
+        closestMatches: ["[data-no-preview]"],
+    });
+    const excludedToc = createFakeElement("a", {
+        href: "https://niracler.com/design#heading",
+        attrs: { href: "/design#heading" },
+        closestMatches: [".toc"],
+    });
+    const excludedOff = createFakeElement("a", {
+        href: "https://niracler.com/2502",
+        attrs: { href: "/2502" },
+        dataset: { preview: "off" },
+    });
+    const excludedHash = createFakeElement("a", {
+        href: "https://niracler.com/blog#top",
+        attrs: { href: "#top" },
+    });
+    const excludedExternal = createFakeElement("a", {
+        href: "https://example.com/2502",
+        attrs: { href: "https://example.com/2502" },
+    });
+
+    const env = withFakeDom([
+        postLink1,
+        postLink2,
+        excludedNoPreview,
+        excludedToc,
+        excludedOff,
+        excludedHash,
+        excludedExternal,
+    ]);
+
+    let fetchCount = 0;
+    const mockFetch = async () => {
+        fetchCount += 1;
+        return {
+            ok: true,
+            async json() {
+                return {
+                    "zh/design": {
+                        title: "设计系统",
+                        description: "关于设计系统",
+                        image: "https://image.niracler.com/design.png",
+                    },
+                    2502: {
+                        title: "2025 年 2 月",
+                        description: "二月月记",
+                        image: "https://image.niracler.com/2502.png",
+                    },
+                };
+            },
+        };
+    };
+
+    try {
+        initPostPreview(globalThis.document, {
+            metaUrl: "/posts-meta.json",
+            fetchImpl: mockFetch,
+            hoverDelayMs: 25,
+        });
+
+        // Excluded links must not get listeners
+        assert.equal(excludedNoPreview.listenerCount("mouseenter"), 0);
+        assert.equal(excludedToc.listenerCount("mouseenter"), 0);
+        assert.equal(excludedOff.listenerCount("mouseenter"), 0);
+        assert.equal(excludedHash.listenerCount("mouseenter"), 0);
+        assert.equal(excludedExternal.listenerCount("mouseenter"), 0);
+
+        // Idle wait: zero fetches and zero image preloads
+        await delay(50);
+        assert.equal(fetchCount, 0);
+        assert.deepEqual(env.imageLoads, []);
+
+        // First hover triggers single fetch and single image load after delay
+        postLink1.dispatch("mouseenter", new env.FakeMouseEvent(200, 300));
+        assert.equal(fetchCount, 1);
+        await delay(60);
+
+        const card = env.getCard();
+        assert.ok(card, "preview card should be created when shown");
+        assert.equal(card.style.opacity, "1");
+        assert.equal(card.querySelector("#post-preview-card-title").textContent, "设计系统");
+        assert.deepEqual(env.imageLoads, ["https://image.niracler.com/design.png"]);
+
+        // Leave hides card
+        postLink1.dispatch("mouseleave");
+        assert.equal(card.style.opacity, "0");
+
+        // Second hover reuses memoized fetch (still fetchCount === 1)
+        postLink2.dispatch("mouseenter", new env.FakeMouseEvent(220, 320));
+        await delay(60);
+        assert.equal(fetchCount, 1);
+        assert.equal(card.style.opacity, "1");
+        assert.equal(card.querySelector("#post-preview-card-title").textContent, "2025 年 2 月");
+        assert.deepEqual(env.imageLoads, [
+            "https://image.niracler.com/design.png",
+            "https://image.niracler.com/2502.png",
+        ]);
+    } finally {
+        env.cleanup();
+    }
+});
+
+test("mouseleave before fetch or hover delay resolves keeps card hidden and avoids image load", async () => {
+    resetPostPreviewState();
+
+    const postLink = createFakeElement("a", {
+        href: "https://niracler.com/design",
+        attrs: { href: "/design" },
+        dataset: { postId: "zh/design" },
+    });
+    const env = withFakeDom([postLink]);
+
+    let resolveFetch;
+    const mockFetch = () =>
+        new Promise((resolvePromise) => {
+            resolveFetch = () =>
+                resolvePromise({
+                    ok: true,
+                    async json() {
+                        return {
+                            "zh/design": {
+                                title: "设计系统",
+                                description: "desc",
+                                image: "https://image.niracler.com/design.png",
+                            },
+                        };
+                    },
+                });
+        });
+
+    try {
+        initPostPreview(globalThis.document, {
+            metaUrl: "/posts-meta.json",
+            fetchImpl: mockFetch,
+            hoverDelayMs: 30,
+        });
+
+        // Case 1: leave before fetch resolves
+        postLink.dispatch("mouseenter", new env.FakeMouseEvent(150, 200));
+        postLink.dispatch("mouseleave");
+        resolveFetch();
+        await delay(60);
+
+        assert.equal(env.getCard(), null, "card must not be shown after early mouseleave");
+        assert.deepEqual(env.imageLoads, []);
+
+        // Case 2: fetch already cached, leave before hover delay elapses
+        postLink.dispatch("mouseenter", new env.FakeMouseEvent(150, 200));
+        await delay(5);
+        postLink.dispatch("mouseleave");
+        await delay(60);
+
+        assert.equal(env.getCard(), null, "card must stay hidden when leaving before timer fires");
+        assert.deepEqual(env.imageLoads, []);
+    } finally {
+        env.cleanup();
+    }
+});
+
+test("loadPostMeta gracefully handles non-OK and network errors without uncaught rejections", async () => {
+    resetPostPreviewState();
+    const nonOkResult = await loadPostMeta("/posts-meta-500.json", async () => ({
+        ok: false,
+        status: 500,
+    }));
+    assert.equal(nonOkResult, null);
+
+    resetPostPreviewState();
+    const networkErrResult = await loadPostMeta("/posts-meta-err.json", async () => {
+        throw new Error("offline");
+    });
+    assert.equal(networkErrResult, null);
+    resetPostPreviewState();
+});
+
+test("PostPreviewSetup.astro no longer embeds inline #all-posts-meta JSON", () => {
+    const setupPath = fileURLToPath(
+        new URL("../src/components/PostPreviewSetup.astro", import.meta.url),
+    );
+    const source = readFileSync(setupPath, "utf8");
+    assert.ok(
+        !source.includes("all-posts-meta"),
+        "PostPreviewSetup.astro must not inline #all-posts-meta JSON",
+    );
+});

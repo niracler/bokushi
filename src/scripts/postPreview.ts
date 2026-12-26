@@ -1,10 +1,4 @@
-type PostMeta = {
-    title: string;
-    description: string;
-    image?: string;
-};
-
-type PostMetaMap = Record<string, PostMeta>;
+import type { PostMeta, PostMetaMap } from "../utils/postMeta";
 
 function getClientLocale(): "zh" | "en" {
     const lang = document.documentElement.lang;
@@ -17,14 +11,94 @@ const clientUi = {
 };
 
 const CARD_ID = "post-preview-card";
+const DEFAULT_HOVER_DELAY_MS = 500;
+const DEFAULT_META_URL = `${(import.meta.env?.BASE_URL ?? "/").replace(/\/$/, "")}/posts-meta.json`;
 
-function parsePostIdFromHref(href: string): string | null {
+let cachedMetaPromise: Promise<PostMetaMap | null> | null = null;
+let cachedMetaUrl: string | null = null;
+const imageCache = new Map<string, HTMLImageElement>();
+
+export interface PostPreviewOptions {
+    metaUrl?: string;
+    fetchImpl?: typeof fetch;
+    hoverDelayMs?: number;
+}
+
+export function parsePostIdFromHref(
+    href: string,
+    origin: string = window.location.origin,
+): string | null {
     try {
-        const url = new URL(href, window.location.origin);
-        return url.pathname.replace(/^\/+/, "");
+        const url = new URL(href, origin);
+        if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+        if (url.origin !== origin) return null;
+        const normalized = url.pathname.replace(/^\/+|\/+$/g, "");
+        if (!normalized || /\.[a-z0-9]+$/i.test(normalized)) return null;
+        return normalized;
     } catch {
         return null;
     }
+}
+
+export function resolvePostMeta(
+    metaMap: PostMetaMap,
+    postId: string | null | undefined,
+    href: string,
+    origin: string = window.location.origin,
+): PostMeta | null {
+    const explicitId = postId?.trim().replace(/^\/+|\/+$/g, "");
+    if (explicitId) {
+        if (Object.hasOwn(metaMap, explicitId)) {
+            return metaMap[explicitId];
+        }
+        if (!explicitId.includes("/") && Object.hasOwn(metaMap, `zh/${explicitId}`)) {
+            return metaMap[`zh/${explicitId}`];
+        }
+    }
+
+    const parsedId = parsePostIdFromHref(href, origin);
+    if (!parsedId) return null;
+    if (Object.hasOwn(metaMap, parsedId)) {
+        return metaMap[parsedId];
+    }
+    if (!parsedId.includes("/") && Object.hasOwn(metaMap, `zh/${parsedId}`)) {
+        return metaMap[`zh/${parsedId}`];
+    }
+    return null;
+}
+
+export function loadPostMeta(
+    metaUrl: string = DEFAULT_META_URL,
+    fetchImpl: typeof fetch = fetch,
+): Promise<PostMetaMap | null> {
+    if (cachedMetaPromise && cachedMetaUrl === metaUrl) {
+        return cachedMetaPromise;
+    }
+
+    cachedMetaUrl = metaUrl;
+    cachedMetaPromise = (async () => {
+        try {
+            const response = await fetchImpl(metaUrl, {
+                headers: { Accept: "application/json" },
+            });
+            if (!response.ok) return null;
+            const data = (await response.json()) as unknown;
+            if (!data || typeof data !== "object" || Array.isArray(data)) {
+                return null;
+            }
+            return data as PostMetaMap;
+        } catch {
+            return null;
+        }
+    })();
+
+    return cachedMetaPromise;
+}
+
+export function resetPostPreviewState() {
+    cachedMetaPromise = null;
+    cachedMetaUrl = null;
+    imageCache.clear();
 }
 
 function ensurePreviewCard(): HTMLElement {
@@ -54,8 +128,6 @@ function ensurePreviewCard(): HTMLElement {
     return card;
 }
 
-const imageCache = new Map<string, HTMLImageElement>();
-
 function preloadImage(src: string): Promise<HTMLImageElement> {
     const cached = imageCache.get(src);
     if (cached) {
@@ -73,7 +145,7 @@ function preloadImage(src: string): Promise<HTMLImageElement> {
     });
 }
 
-function updatePreviewContent(card: HTMLElement, meta: PostMeta) {
+function updatePreviewContent(card: HTMLElement, meta: PostMeta, isCurrent: () => boolean) {
     const imageEl = card.querySelector<HTMLImageElement>(`#${CARD_ID}-image`);
     const noImageEl = card.querySelector<HTMLDivElement>(`#${CARD_ID}-no-image`);
     const titleEl = card.querySelector<HTMLHeadingElement>(`#${CARD_ID}-title`);
@@ -84,26 +156,26 @@ function updatePreviewContent(card: HTMLElement, meta: PostMeta) {
 
     if (meta.image && imageEl && noImageEl) {
         const imageSrc = meta.image;
-        // Check if image is already cached/loaded
         if (imageCache.has(imageSrc)) {
             imageEl.src = imageSrc;
             imageEl.alt = `Preview of ${meta.title ?? ""}`;
             imageEl.classList.remove("hidden");
             noImageEl.classList.add("hidden");
         } else {
-            // Show loading state while image loads
             imageEl.classList.add("hidden");
             noImageEl.classList.remove("hidden");
             noImageEl.textContent = clientUi[getClientLocale()].loading;
 
             preloadImage(imageSrc)
                 .then(() => {
+                    if (!isCurrent()) return;
                     imageEl.src = imageSrc;
                     imageEl.alt = `Preview of ${meta.title ?? ""}`;
                     imageEl.classList.remove("hidden");
                     noImageEl.classList.add("hidden");
                 })
                 .catch(() => {
+                    if (!isCurrent()) return;
                     noImageEl.textContent = clientUi[getClientLocale()].noPreview;
                 });
         }
@@ -114,12 +186,12 @@ function updatePreviewContent(card: HTMLElement, meta: PostMeta) {
     }
 }
 
-function showCard(card: HTMLElement, event: MouseEvent | FocusEvent) {
+function showCard(card: HTMLElement, event: MouseEvent | FocusEvent, anchor: HTMLAnchorElement) {
     card.style.opacity = "1";
     card.style.visibility = "visible";
     card.style.pointerEvents = "auto";
     card.style.transform = "translateY(0) scale(1)";
-    updatePosition(card, event);
+    updatePosition(card, event, anchor);
 }
 
 function hideCard(card: HTMLElement) {
@@ -129,18 +201,34 @@ function hideCard(card: HTMLElement) {
     card.style.transform = "translateY(-8px) scale(0.96)";
 }
 
-function updatePosition(card: HTMLElement, event: MouseEvent | FocusEvent) {
-    if (!(event instanceof MouseEvent)) return;
-
+function updatePosition(
+    card: HTMLElement,
+    event: MouseEvent | FocusEvent,
+    anchor?: HTMLAnchorElement,
+) {
     const cardWidth = 300;
     const cardHeight = card.offsetHeight || 250;
     const offset = 20;
 
-    let x = event.clientX + offset;
-    let y = event.clientY - cardHeight / 2;
+    let clientX: number;
+    let clientY: number;
+
+    if (typeof MouseEvent !== "undefined" && event instanceof MouseEvent) {
+        clientX = event.clientX;
+        clientY = event.clientY;
+    } else if (anchor && typeof anchor.getBoundingClientRect === "function") {
+        const rect = anchor.getBoundingClientRect();
+        clientX = rect.right;
+        clientY = rect.top + rect.height / 2;
+    } else {
+        return;
+    }
+
+    let x = clientX + offset;
+    let y = clientY - cardHeight / 2;
 
     if (x + cardWidth > window.innerWidth) {
-        x = event.clientX - cardWidth - offset;
+        x = clientX - cardWidth - offset;
     }
 
     if (y < 0) y = 10;
@@ -153,85 +241,99 @@ function updatePosition(card: HTMLElement, event: MouseEvent | FocusEvent) {
     card.style.top = `${y}px`;
 }
 
-export function initPostPreview(root: ParentNode = document) {
+function isCandidatePreviewLink(link: HTMLAnchorElement, origin: string): boolean {
+    const rawHref = link.getAttribute("href") || "";
+    if (!rawHref || rawHref.startsWith("#")) return false;
+    if (link.closest("[data-no-preview]")) return false;
+    if (link.closest(".toc")) return false;
+    if (link.dataset.preview === "off") return false;
+    if (link.dataset.postId?.trim()) return true;
+    return parsePostIdFromHref(link.href || rawHref, origin) !== null;
+}
+
+export function initPostPreview(root: ParentNode = document, options: PostPreviewOptions = {}) {
     // 跳过移动端/触摸环境，避免在小屏设备显示预览卡片
     // Coarse pointer 通常表示触摸设备；同时也屏蔽较小视口
     const isCoarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
     const isSmallViewport = window.matchMedia?.("(max-width: 1024px)").matches ?? false;
     if (isCoarse || isSmallViewport) return;
-    const metaScript = document.getElementById("all-posts-meta");
-    if (!metaScript?.textContent) return;
 
-    let metaMap: PostMetaMap;
-    try {
-        metaMap = JSON.parse(metaScript.textContent) as PostMetaMap;
-    } catch {
-        return;
-    }
-
-    const links = Array.from(root.querySelectorAll<HTMLAnchorElement>("a")).filter((link) => {
-        if (!link.href) return false;
-        // 排除目录与标记禁止预览的区域/链接
-        if (link.closest("[data-no-preview]")) return false;
-        if (link.closest(".toc")) return false;
-        if (link.dataset.preview === "off") return false;
-        // 排除站内锚点（如 TOC 链接）
-        const rawHref = link.getAttribute("href") || "";
-        if (rawHref.startsWith("#")) return false;
-        const id = link.dataset.postId || parsePostIdFromHref(link.href);
-        return !!(id && metaMap[id]);
-    });
-
+    const origin = window.location.origin;
+    const links = Array.from(root.querySelectorAll<HTMLAnchorElement>("a")).filter((link) =>
+        isCandidatePreviewLink(link, origin),
+    );
     if (links.length === 0) return;
 
-    // Preload images for all posts to improve hover performance
-    links.forEach((link) => {
-        const id = link.dataset.postId || parsePostIdFromHref(link.href);
-        if (id && metaMap[id]?.image) {
-            // Use requestIdleCallback to preload images when browser is idle
-            if ("requestIdleCallback" in window) {
-                window.requestIdleCallback(() => {
-                    preloadImage(metaMap[id].image as string).catch(() => {
-                        // Silently fail for preload errors
-                    });
-                });
-            } else {
-                // Fallback for browsers without requestIdleCallback
-                setTimeout(() => {
-                    preloadImage(metaMap[id].image as string).catch(() => {
-                        // Silently fail for preload errors
-                    });
-                }, 100);
-            }
-        }
-    });
+    const metaUrl = options.metaUrl ?? DEFAULT_META_URL;
+    const fetchImpl = options.fetchImpl ?? fetch;
+    const hoverDelayMs = options.hoverDelayMs ?? DEFAULT_HOVER_DELAY_MS;
 
-    const previewCard = ensurePreviewCard();
+    let previewCard: HTMLElement | null = null;
     let hoverTimeout: number | null = null;
+    let activeSession = 0;
+    let activeAnchor: HTMLAnchorElement | null = null;
+    let activeEvent: MouseEvent | FocusEvent | null = null;
+    let isCardVisible = false;
 
-    const handleEnter = (event: Event) => {
-        const target = event.currentTarget as HTMLAnchorElement;
-        const id = target.dataset.postId || parsePostIdFromHref(target.href);
-        if (!id || !metaMap[id]) return;
-
-        if (hoverTimeout) window.clearTimeout(hoverTimeout);
-
-        updatePreviewContent(previewCard, metaMap[id]);
-        hoverTimeout = window.setTimeout(() => {
-            showCard(previewCard, event as MouseEvent);
-        }, 500);
-    };
-
-    const handleLeave = () => {
-        if (hoverTimeout) {
+    const clearTimer = () => {
+        if (hoverTimeout !== null) {
             window.clearTimeout(hoverTimeout);
             hoverTimeout = null;
         }
-        hideCard(previewCard);
+    };
+
+    const handleEnter = (event: Event) => {
+        const target = event.currentTarget as HTMLAnchorElement;
+        const postId = target.dataset.postId;
+        const href = target.href || target.getAttribute("href") || "";
+
+        clearTimer();
+        activeSession += 1;
+        const session = activeSession;
+        activeAnchor = target;
+        activeEvent = event as MouseEvent | FocusEvent;
+        isCardVisible = false;
+
+        let delayElapsed = false;
+        let resolvedMeta: PostMeta | null | undefined;
+
+        const maybeShow = () => {
+            if (session !== activeSession || !delayElapsed || !resolvedMeta) return;
+            previewCard = ensurePreviewCard();
+            updatePreviewContent(previewCard, resolvedMeta, () => session === activeSession);
+            showCard(previewCard, activeEvent ?? (event as MouseEvent | FocusEvent), target);
+            isCardVisible = true;
+        };
+
+        hoverTimeout = window.setTimeout(() => {
+            hoverTimeout = null;
+            delayElapsed = true;
+            maybeShow();
+        }, hoverDelayMs);
+
+        void loadPostMeta(metaUrl, fetchImpl).then((metaMap) => {
+            if (session !== activeSession || !metaMap) return;
+            resolvedMeta = resolvePostMeta(metaMap, postId, href, origin);
+            maybeShow();
+        });
+    };
+
+    const handleLeave = () => {
+        activeSession += 1;
+        activeAnchor = null;
+        activeEvent = null;
+        isCardVisible = false;
+        clearTimer();
+        if (previewCard) {
+            hideCard(previewCard);
+        }
     };
 
     const handleMove = (event: MouseEvent) => {
-        updatePosition(previewCard, event);
+        activeEvent = event;
+        if (previewCard && isCardVisible) {
+            updatePosition(previewCard, event, activeAnchor ?? undefined);
+        }
     };
 
     links.forEach((link) => {
