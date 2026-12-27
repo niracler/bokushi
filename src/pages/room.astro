@@ -1,0 +1,235 @@
+---
+import BaseHead from "../components/BaseHead.astro";
+import { getLocale, t } from "../i18n/ui";
+
+export const prerender = true;
+
+const locale = getLocale(Astro.currentLocale);
+const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
+const resolveAsset = (path: string): string => `${baseUrl}${path}`;
+
+const pageTitle = `我的房间 3D · ${t(locale, "site.title")}`;
+const pageDescription =
+    "22.8㎡ 一室一厅的交互式 3D/2D 立体户型与好物博物志，支持桌面与移动端旋转浏览、单品 3D 品鉴和只读灯光试玩。";
+const previewImage = resolveAsset("/images/works/home-3d.webp");
+const embedScriptUrl = resolveAsset("/room-embed/assets/embed-BaQDHZGR.js");
+const roomConfigUrl = resolveAsset("/room-embed/room.json");
+---
+
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <BaseHead title={pageTitle} description={pageDescription} image={previewImage} />
+    </head>
+    <body class="room-page">
+        <header class="room-topbar">
+            <nav class="room-topbar-nav" aria-label="房间页面导航">
+                <a href={resolveAsset("/")} class="room-back-link focus-accent">
+                    <span aria-hidden="true">←</span>
+                    <span>{t(locale, "site.title")}</span>
+                </a>
+                <span class="room-divider" aria-hidden="true">/</span>
+                <h1 class="room-title">我的房间 3D</h1>
+            </nav>
+            <div class="room-topbar-actions">
+                <a href={resolveAsset("/plrom")} class="room-action-link focus-accent">
+                    <span>心头好清单</span>
+                </a>
+                <a href={resolveAsset("/works")} class="room-action-link focus-accent">
+                    <span>{t(locale, "nav.works")}</span>
+                </a>
+            </div>
+        </header>
+
+        <main id="main-content" class="room-stage" aria-label="我的房间交互式 3D 与 2D 视图">
+            <home-3d-viewer
+                config-url={roomConfigUrl}
+                interaction-gate="never"
+                allow-sandbox="true"
+                time-scrubber="true"
+                drawer="true"
+            ></home-3d-viewer>
+
+            <noscript>
+                <div class="room-noscript">
+                    <div class="surface-card room-noscript-card">
+                        <h2>需要启用 JavaScript</h2>
+                        <p>
+                            当前浏览器未启用 JavaScript，无法加载交互式 3D 房间；你可以先阅读文字版好物清单。
+                        </p>
+                        <a href={resolveAsset("/plrom")} class="underline-link focus-accent">
+                            前往心头好清单 →
+                        </a>
+                    </div>
+                </div>
+            </noscript>
+        </main>
+
+        <script type="module" src={embedScriptUrl}></script>
+    </body>
+</html>
+
+<style>
+    :global(html),
+    :global(body.room-page) {
+        block-size: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    .room-page {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        block-size: 100dvh;
+        min-block-size: 100svh;
+        overflow: hidden;
+        background: var(--color-bg-page);
+        color: var(--color-text-primary);
+    }
+
+    .room-topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+        min-block-size: 2.875rem;
+        padding-block: var(--space-2);
+        padding-block-start: max(var(--space-2), env(safe-area-inset-top, 0px));
+        padding-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
+        padding-inline-end: max(var(--space-4), env(safe-area-inset-right, 0px));
+        background: var(--color-bg-surface);
+        border-bottom: 1px solid var(--color-border-soft);
+    }
+
+    .room-topbar-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+        min-inline-size: 0;
+    }
+
+    .room-back-link,
+    .room-action-link {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        min-block-size: 2rem;
+        padding-inline: var(--space-2);
+        border-radius: var(--radius-sm);
+        font-size: var(--font-size-sm);
+        font-weight: 500;
+        line-height: var(--line-height-compact);
+        color: var(--color-text-secondary);
+        text-decoration: none;
+        transition:
+            color var(--transition-base),
+            background-color var(--transition-base);
+    }
+
+    .room-back-link {
+        padding-inline-start: var(--space-1);
+        color: var(--color-text-primary);
+        font-weight: 600;
+    }
+
+    .room-back-link:hover,
+    .room-action-link:hover {
+        color: var(--color-accent-dark);
+        background: var(--color-accent-tint-8);
+    }
+
+    :global(html[data-theme="dark"]) .room-back-link:hover,
+    :global(html[data-theme="dark"]) .room-action-link:hover {
+        color: var(--color-accent);
+    }
+
+    .room-divider {
+        color: var(--color-border-strong);
+        font-size: var(--font-size-sm);
+        user-select: none;
+    }
+
+    .room-title {
+        margin: 0;
+        font-size: var(--font-size-sm);
+        font-weight: 600;
+        line-height: var(--line-height-compact);
+        color: var(--color-text-muted);
+        text-wrap: balance;
+    }
+
+    .room-topbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1);
+    }
+
+    .room-stage {
+        position: relative;
+        max-inline-size: none;
+        inline-size: 100%;
+        block-size: 100%;
+        margin: 0;
+        padding: 0;
+        min-block-size: 0;
+        min-inline-size: 0;
+        overflow: hidden;
+    }
+
+    .room-stage home-3d-viewer {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+        min-block-size: 0;
+    }
+
+    .room-noscript {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: var(--space-6);
+        background: var(--color-bg-page);
+    }
+
+    .room-noscript-card {
+        max-inline-size: 26rem;
+        padding: var(--space-6);
+        display: grid;
+        gap: var(--space-3);
+    }
+
+    .room-noscript-card h2 {
+        margin: 0;
+        font-size: var(--font-size-lg);
+        line-height: var(--line-height-tight);
+        color: var(--color-text-primary);
+    }
+
+    .room-noscript-card p {
+        margin: 0;
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-relaxed);
+        color: var(--color-text-secondary);
+        text-wrap: pretty;
+    }
+
+    @media (pointer: coarse) {
+        .room-back-link,
+        .room-action-link {
+            min-block-size: 2.75rem;
+            min-inline-size: 2.75rem;
+            justify-content: center;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .room-divider,
+        .room-title {
+            display: none;
+        }
+    }
+</style>

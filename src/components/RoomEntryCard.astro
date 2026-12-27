@@ -1,0 +1,202 @@
+---
+const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
+const resolveAsset = (path: string): string => `${baseUrl}${path}`;
+const roomHref = resolveAsset("/room");
+const previewSrc = resolveAsset("/images/works/home-3d.webp");
+---
+
+<aside class="room-entry-wrap" aria-label="3D 房间交互式入口">
+    <div class="surface-card surface-card--hover-border room-entry-card">
+        <div class="room-entry-media">
+            <div class="room-entry-frame">
+                <img
+                    src={previewSrc}
+                    alt="我的房间 3D 立体户型预览，展示 22.8 平方米一室一厅的桌搭外设与日常物件"
+                    width="1200"
+                    height="750"
+                    loading="eager"
+                    decoding="async"
+                    data-lightbox-skip
+                    class="room-entry-image"
+                />
+            </div>
+        </div>
+        <div class="room-entry-body">
+            <div class="room-entry-head">
+                <span class="eyebrow">3D ROOM · 22.8 ㎡</span>
+                <span class="pill" data-tone="accent">3D / 2D 博物志</span>
+            </div>
+            <h2 class="room-entry-title">
+                <a href={roomHref} class="room-entry-link focus-accent">
+                    <span>走进我的 3D 房间，按空间逛逛这些好物</span>
+                </a>
+            </h2>
+            <p class="room-entry-desc">
+                把清单里的桌搭外设、智能家电与二次元收藏摆进了真实比例的一室一厅：可旋转视角、切换
+                2D 平面、点击物件打开 3D 博物志细看，还能在沙盒里试玩灯光。
+            </p>
+            <div class="room-entry-cta" aria-hidden="true">
+                <span>进入 3D 房间逛逛</span>
+                <span>→</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<style>
+    .room-entry-wrap {
+        container: room-entry / inline-size;
+        margin-block-end: var(--space-6);
+    }
+
+    .room-entry-card {
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        box-shadow: var(--shadow-soft);
+    }
+
+    .room-entry-card:hover {
+        border-color: color-mix(in srgb, var(--color-accent) 65%, var(--color-border));
+        box-shadow: var(--shadow-soft);
+    }
+
+    .room-entry-card:has(.room-entry-link:focus-visible) {
+        border-color: var(--color-accent);
+        outline: 2px solid var(--color-accent-soft);
+        outline-offset: 2px;
+    }
+
+    .room-entry-media {
+        padding: var(--space-3);
+        background: color-mix(in srgb, var(--color-bg-muted) 62%, var(--color-border) 38%);
+        border-bottom: 1px solid var(--color-border-soft);
+    }
+
+    :global(html[data-theme="dark"]) .room-entry-media {
+        background: color-mix(in srgb, var(--color-bg-muted) 68%, var(--color-border) 32%);
+    }
+
+    .room-entry-frame {
+        aspect-ratio: 16 / 10;
+        inline-size: 100%;
+        overflow: hidden;
+        border-radius: var(--radius-md);
+        border: 1px solid color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+        background: var(--color-bg-surface);
+    }
+
+    :global(html[data-theme="dark"]) .room-entry-frame {
+        border-color: color-mix(in srgb, var(--color-border) 78%, var(--color-text-primary) 22%);
+    }
+
+    .room-entry-image {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+        object-fit: cover;
+        object-position: center;
+    }
+
+    :global(html[data-theme="dark"]) .room-entry-image {
+        filter: brightness(0.94) contrast(1.02);
+    }
+
+    .room-entry-body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        padding: var(--space-4) var(--space-5);
+        min-inline-size: 0;
+    }
+
+    .room-entry-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+    }
+
+    .room-entry-title {
+        margin: 0;
+        font-size: var(--font-size-lg);
+        font-weight: 700;
+        line-height: var(--line-height-tight);
+        text-wrap: balance;
+    }
+
+    .room-entry-link {
+        color: var(--color-text-primary);
+        text-decoration: none;
+        transition: color var(--transition-base);
+    }
+
+    .room-entry-link::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border-radius: var(--radius-lg);
+    }
+
+    .room-entry-link:focus-visible {
+        outline: none;
+    }
+
+    .room-entry-card:hover .room-entry-link,
+    .room-entry-link:hover {
+        color: var(--color-accent-dark);
+    }
+
+    :global(html[data-theme="dark"]) .room-entry-card:hover .room-entry-link,
+    :global(html[data-theme="dark"]) .room-entry-link:hover {
+        color: var(--color-accent);
+    }
+
+    .room-entry-desc {
+        margin: 0;
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-relaxed);
+        color: var(--color-text-secondary);
+        text-wrap: pretty;
+    }
+
+    .room-entry-cta {
+        margin-block-start: auto;
+        padding-block-start: var(--space-2);
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        font-size: var(--font-size-sm);
+        font-weight: 600;
+        color: var(--color-link);
+        transition: color var(--transition-base);
+    }
+
+    .room-entry-card:hover .room-entry-cta {
+        color: var(--color-link-hover);
+    }
+
+    @container room-entry (inline-size >= 36rem) {
+        .room-entry-card {
+            grid-template-columns: minmax(13.5rem, 16rem) minmax(0, 1fr);
+            align-items: stretch;
+        }
+
+        .room-entry-media {
+            display: flex;
+            align-items: center;
+            border-bottom: none;
+            border-inline-end: 1px solid var(--color-border-soft);
+        }
+
+        .room-entry-body {
+            padding: var(--space-5);
+        }
+    }
+</style>

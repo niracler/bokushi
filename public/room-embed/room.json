@@ -1,0 +1,1216 @@
+{
+    "config": {
+        "title": "我的房间",
+        "subtitle": "一室一厅 · 22.8 ㎡",
+        "default_mode": "3d",
+        "theme_mode": "auto",
+        "readonly": true,
+        "allow_sandbox": true,
+        "show_time_scrubber": true,
+        "show_avatar": true,
+        "north_angle": 90,
+        "wall_color": "#DCCAB2",
+        "weather_entity": "weather.home",
+        "sun_entity": "sun.sun",
+        "person_entity": "person.resident",
+        "rooms": [
+            {
+                "id": "living_room",
+                "name": "客厅",
+                "area_sqm": 10.6,
+                "bounds": {
+                    "x": 0.5,
+                    "z": 3.4,
+                    "width": 3.1,
+                    "depth": 2.4
+                },
+                "extra_bounds": [
+                    {
+                        "x": 0.5,
+                        "z": 1.55,
+                        "width": 1.7,
+                        "depth": 1.85
+                    }
+                ],
+                "floor": "oak",
+                "temperature_entity": "sensor.living_temp"
+            },
+            {
+                "id": "bedroom",
+                "name": "卧室",
+                "area_sqm": 7.5,
+                "bounds": {
+                    "x": 2.2,
+                    "z": 0.5,
+                    "width": 2.6,
+                    "depth": 2.9
+                },
+                "floor": "oak",
+                "temperature_entity": "sensor.bedroom_temp",
+                "humidity_entity": "sensor.bedroom_humidity",
+                "pm25_entity": "sensor.bedroom_pm25"
+            },
+            {
+                "id": "bathroom",
+                "name": "浴室",
+                "area_sqm": 1.8,
+                "bounds": {
+                    "x": 0.5,
+                    "z": 0.5,
+                    "width": 1.7,
+                    "depth": 1.05
+                },
+                "floor": "slate"
+            },
+            {
+                "id": "balcony",
+                "name": "阳台",
+                "area_sqm": 2.9,
+                "bounds": {
+                    "x": 3.6,
+                    "z": 3.4,
+                    "width": 1.2,
+                    "depth": 2.4
+                },
+                "floor": "balcony_tile"
+            }
+        ],
+        "walls": [
+            {
+                "id": "outer_north",
+                "x1": 0.5,
+                "z1": 0.5,
+                "x2": 4.8,
+                "z2": 0.5
+            },
+            {
+                "id": "outer_west",
+                "x1": 0.5,
+                "z1": 0.5,
+                "x2": 0.5,
+                "z2": 5.8,
+                "openings": [
+                    {
+                        "type": "door",
+                        "offset": 4.26,
+                        "width": 0.9,
+                        "swing": "out-right",
+                        "door_color": "#C8CCD0",
+                        "poster": {
+                            "side": "back",
+                            "image_url": "/room-embed/assets/scroll-shiro.webp",
+                            "width": 0.44,
+                            "height": 0.64,
+                            "y": 1.16,
+                            "color": "#f3d0da",
+                            "accent_color": "#5ba7d6",
+                            "id": "door_poster_shiro",
+                            "name": "《游戏人生》白 挂轴",
+                            "museum": {
+                                "brand": "NO GAME NO LIFE",
+                                "model": "白 泳装挂轴（入户门内侧）",
+                                "category": "挂画收藏",
+                                "comment": "榎宫祐《NO GAME NO LIFE》女主白挂轴，挂在入户门内侧，每天回家一抬头就能看见。",
+                                "featured": true
+                            }
+                        },
+                        "entity": "binary_sensor.entry_door"
+                    }
+                ]
+            },
+            {
+                "id": "liv_south",
+                "x1": 0.5,
+                "z1": 5.8,
+                "x2": 3.6,
+                "z2": 5.8
+            },
+            {
+                "id": "bed_east",
+                "x1": 4.8,
+                "z1": 0.5,
+                "x2": 4.8,
+                "z2": 3.4,
+                "openings": [
+                    {
+                        "type": "window",
+                        "offset": 1.45,
+                        "width": 1.6
+                    }
+                ]
+            },
+            {
+                "id": "bath_south",
+                "x1": 0.5,
+                "z1": 1.55,
+                "x2": 2.2,
+                "z2": 1.55,
+                "openings": [
+                    {
+                        "type": "door",
+                        "offset": 1.22,
+                        "width": 0.68,
+                        "swing": "in-right",
+                        "frosted": true
+                    }
+                ]
+            },
+            {
+                "id": "bed_west",
+                "x1": 2.2,
+                "z1": 0.5,
+                "x2": 2.2,
+                "z2": 3.4,
+                "openings": [
+                    {
+                        "type": "door",
+                        "offset": 2.42,
+                        "width": 0.78,
+                        "swing": "out-right",
+                        "door_color": "#ECEAE4",
+                        "poster": {
+                            "side": "front",
+                            "image_url": "/room-embed/assets/scroll-catgirl.webp",
+                            "width": 0.42,
+                            "height": 0.62,
+                            "y": 1.16,
+                            "color": "#e5e0ea",
+                            "accent_color": "#6e657a",
+                            "id": "door_poster_catgirl",
+                            "name": "白发猫耳娘 挂轴",
+                            "museum": {
+                                "brand": "同人画师周边",
+                                "model": "白发猫耳娘布艺挂轴（卧室门外侧）",
+                                "category": "挂画收藏",
+                                "comment": "挂在卧室门外侧的白发猫耳娘挂轴，配白色门板刚好很搭。",
+                                "featured": true
+                            }
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "bed_south",
+                "x1": 2.2,
+                "z1": 3.4,
+                "x2": 4.8,
+                "z2": 3.4
+            },
+            {
+                "id": "liv_balcony_divider",
+                "x1": 3.6,
+                "z1": 3.4,
+                "x2": 3.6,
+                "z2": 5.8,
+                "openings": [
+                    {
+                        "type": "sliding_door",
+                        "offset": 1.2,
+                        "width": 1.65,
+                        "height": 1.48
+                    }
+                ]
+            },
+            {
+                "id": "bal_east",
+                "x1": 4.8,
+                "z1": 3.4,
+                "x2": 4.8,
+                "z2": 5.8,
+                "style": "railing"
+            },
+            {
+                "id": "bal_south",
+                "x1": 3.6,
+                "z1": 5.8,
+                "x2": 4.8,
+                "z2": 5.8,
+                "style": "railing"
+            }
+        ],
+        "furniture": [
+            {
+                "id": "bath_shower",
+                "kind": "shower",
+                "name": "淋浴花洒与洗护角篮",
+                "room": "bathroom",
+                "x": 1.98,
+                "z": 0.85,
+                "width": 0.32,
+                "depth": 0.36,
+                "height": 1.65,
+                "rotation": -90
+            },
+            {
+                "id": "bath_toilet",
+                "kind": "toilet",
+                "name": "马桶",
+                "x": 0.88,
+                "z": 0.78,
+                "width": 0.38,
+                "depth": 0.58,
+                "height": 0.74,
+                "rotation": 90
+            },
+            {
+                "id": "bath_vanity",
+                "kind": "vanity",
+                "name": "洗手台与镜子",
+                "x": 0.78,
+                "z": 1.25,
+                "width": 0.48,
+                "depth": 0.36,
+                "height": 0.8,
+                "rotation": 90
+            },
+            {
+                "id": "bath_mat",
+                "kind": "rug",
+                "name": "浴室猫咪地垫",
+                "x": 1.72,
+                "z": 1.82,
+                "width": 0.58,
+                "depth": 0.4,
+                "height": 0.015,
+                "color": "#9eb4bd"
+            },
+            {
+                "id": "bed_main",
+                "kind": "bed",
+                "name": "梦百合 150×200 床",
+                "x": 3.29,
+                "z": 1.34,
+                "width": 1.54,
+                "depth": 2.04,
+                "height": 0.52,
+                "rotation": 90,
+                "color": "#e8e5de",
+                "accent_color": "#89958F",
+                "museum": {
+                    "brand": "梦百合 MLILY",
+                    "model": "零压床垫 150×200×10cm",
+                    "category": "睡眠与卧室",
+                    "comment": "买了两年了还是很舒服，家里跟宿舍都买了一个，睡眠质量 UP UP。",
+                    "url": "https://item.jd.com/100056201836.html#crumb-wrap"
+                }
+            },
+            {
+                "id": "bed_daki",
+                "kind": "dakimakura",
+                "name": "1:1 恶毒等身抱枕",
+                "x": 3.34,
+                "z": 0.95,
+                "y": 0.49,
+                "width": 0.48,
+                "depth": 1.56,
+                "height": 0.18,
+                "rotation": 86,
+                "color": "#ede7f4",
+                "note": "1:1 恶毒等身抱枕",
+                "museum": {
+                    "brand": "achobby",
+                    "model": "1:1 恶毒等身抱枕",
+                    "category": "二次元收藏",
+                    "comment": "抱枕？谁会买抱枕呢？哈哈，哈哈，哈哈。",
+                    "url": "https://achobby.taobao.com/shop/view_shop.htm?shop_id=70489541",
+                    "featured": true
+                }
+            },
+            {
+                "id": "bed_blahaj",
+                "kind": "blahaj",
+                "name": "宜家大鲨鱼 BLÅHAJ 100cm",
+                "x": 3.56,
+                "z": 1.62,
+                "y": 0.49,
+                "width": 0.42,
+                "depth": 1,
+                "height": 0.24,
+                "rotation": 72,
+                "note": "100cm 宜家大鲨鱼",
+                "museum": {
+                    "brand": "IKEA",
+                    "model": "BLÅHAJ 大鲨鱼 100cm",
+                    "category": "二次元收藏",
+                    "comment": "100cm 经典宜家大鲨鱼，窝在床头陪睡担当。点它还会弹性甩尾巴！",
+                    "featured": true
+                }
+            },
+            {
+                "id": "bed_pillow_1",
+                "kind": "pillow",
+                "name": "卧室抱枕",
+                "x": 2.78,
+                "z": 1.72,
+                "y": 0.46,
+                "width": 0.4,
+                "depth": 0.32,
+                "height": 0.15,
+                "rotation": 15,
+                "color": "#e5cf84"
+            },
+            {
+                "id": "bed_storage",
+                "kind": "storage_corner",
+                "name": "卧室收纳角 (海尔箱/瑜伽垫/行李箱)",
+                "x": 4.52,
+                "z": 0.96,
+                "width": 0.44,
+                "depth": 0.74,
+                "height": 1.2
+            },
+            {
+                "id": "bed_curtain",
+                "kind": "curtain",
+                "name": "卧室灰色窗帘",
+                "x": 4.66,
+                "z": 1.95,
+                "width": 1.68,
+                "depth": 0.12,
+                "height": 1.72,
+                "rotation": -90,
+                "color": "#a2a7ad",
+                "open_ratio": 0.35
+            },
+            {
+                "id": "bed_open_wardrobe",
+                "kind": "open_wardrobe",
+                "name": "卧室开放式衣架",
+                "x": 3.85,
+                "z": 3.08,
+                "width": 1.12,
+                "depth": 0.44,
+                "height": 1.62,
+                "rotation": 180
+            },
+            {
+                "id": "bed_scale",
+                "kind": "scale",
+                "name": "小米八电极体脂秤",
+                "x": 2.92,
+                "z": 3.64,
+                "width": 0.34,
+                "depth": 0.34,
+                "height": 0.025,
+                "museum": {
+                    "brand": "小米",
+                    "model": "八电极体脂秤",
+                    "category": "健康设备",
+                    "comment": "用于测量体重、体脂率等身体数据，可以和小米运动健康 App 联动。",
+                    "url": "https://www.mi.com/shop/buy/detail?product_id=16576"
+                }
+            },
+            {
+                "id": "corridor_towels",
+                "kind": "towel_rack",
+                "name": "浴室门外挂毛巾",
+                "x": 2.12,
+                "z": 1.88,
+                "y": 1.15,
+                "width": 0.4,
+                "depth": 0.08,
+                "height": 0.62,
+                "rotation": -90
+            },
+            {
+                "id": "liv_kitchen",
+                "kind": "kitchen_counter",
+                "name": "厨房料理台 (水槽/油烟机/炸锅/电饭煲)",
+                "x": 0.87,
+                "z": 2.45,
+                "width": 1.38,
+                "depth": 0.6,
+                "height": 0.84,
+                "rotation": 90,
+                "museum": {
+                    "brand": "飞利浦 + 米家",
+                    "model": "空气炸锅 NA230 + 电饭煲 N1 3L",
+                    "category": "厨房家电",
+                    "comment": "飞利浦空气炸锅现在每周都在做；米家电饭煲 N1 3L 电源线真短～～",
+                    "url": "https://www.philips.com.cn/c-p/NA230_00/2000-series-airfryer-2000-series-62l"
+                }
+            },
+            {
+                "id": "liv_fridge",
+                "kind": "fridge",
+                "name": "海尔 123L 小冰箱",
+                "x": 0.85,
+                "z": 3.82,
+                "width": 0.48,
+                "depth": 0.56,
+                "height": 1.18,
+                "rotation": 90,
+                "museum": {
+                    "brand": "海尔 Haier",
+                    "model": "123L 小冰箱",
+                    "category": "厨房家电",
+                    "comment": "冰箱确实挺必须的，不过一个人住这台 123L 感觉有点大了。",
+                    "url": "https://item.jd.com/10112656283963.html"
+                }
+            },
+            {
+                "id": "liv_vac_dock",
+                "kind": "vacuum_dock",
+                "name": "米家扫地机 5 基站",
+                "x": 0.78,
+                "z": 3.35,
+                "width": 0.42,
+                "depth": 0.42,
+                "height": 0.54,
+                "rotation": 90
+            },
+            {
+                "id": "liv_display_cabinet",
+                "kind": "shelf",
+                "name": "白色三层入户收纳架",
+                "x": 1.12,
+                "z": 5.55,
+                "width": 0.6,
+                "depth": 0.34,
+                "height": 1.05,
+                "rotation": 180
+            },
+            {
+                "id": "liv_desk",
+                "kind": "desk",
+                "name": "IKEA UTESPELARE 白桌 (160×80)",
+                "x": 2.38,
+                "z": 5.34,
+                "width": 1.56,
+                "depth": 0.76,
+                "height": 0.75,
+                "rotation": 180,
+                "color": "#f2f0ec",
+                "accent_color": "#cfd4da",
+                "museum": {
+                    "brand": "IKEA",
+                    "model": "UTESPELARE 乌特斯佩拉游戏桌 (160×80)",
+                    "category": "桌椅与家居",
+                    "comment": "白色的完美桌子，跟着我南征北战，之前去西安也搬过去了。",
+                    "url": "https://www.ikea.com/jp/en/p/utespelare-gaming-desk-black-40500350/"
+                }
+            },
+            {
+                "id": "liv_chair",
+                "kind": "chair",
+                "name": "八九间黑色人体工学网布椅",
+                "x": 2.35,
+                "z": 3.74,
+                "width": 0.56,
+                "depth": 0.56,
+                "height": 0.94,
+                "rotation": 155,
+                "color": "#2b2f36",
+                "chair_style": "ergonomic",
+                "museum": {
+                    "brand": "八九间",
+                    "model": "U5 人体工学电脑椅",
+                    "category": "桌椅与家居",
+                    "comment": "之前的主力工学椅，换了宜家 BASTBOLL 后退居二线。",
+                    "url": "https://item.jd.com/100022812552.html"
+                }
+            },
+            {
+                "id": "liv_chair_blue",
+                "kind": "chair",
+                "name": "宜家浅蓝色网布椅",
+                "x": 2.36,
+                "z": 4.46,
+                "width": 0.56,
+                "depth": 0.56,
+                "height": 0.92,
+                "rotation": 0,
+                "color": "#A2B8C3",
+                "chair_style": "swivel",
+                "museum": {
+                    "brand": "IKEA",
+                    "model": "BASTBOLL 贝斯博尔电竞椅",
+                    "category": "桌椅与家居",
+                    "comment": "因为腰突终于换成了这个，不过再好的椅子也架不住久坐，记得每 30 分钟起来站一下。",
+                    "url": "https://item.jd.com/10166866497637.html"
+                }
+            },
+            {
+                "id": "liv_wall_scroll_1",
+                "kind": "wall_poster",
+                "name": "大黑塔挂轴",
+                "x": 1.88,
+                "z": 5.72,
+                "y": 1.44,
+                "width": 0.44,
+                "depth": 0.03,
+                "height": 0.62,
+                "rotation": 180,
+                "color": "#d7cde6",
+                "accent_color": "#5a4a78",
+                "image_url": "/room-embed/assets/scroll-herta.webp",
+                "museum": {
+                    "brand": "崩坏：星穹铁道",
+                    "model": "大黑塔布艺挂轴",
+                    "category": "挂画收藏",
+                    "comment": "挂在 270° 海景房主机正上方墙面的大黑塔挂轴。",
+                    "featured": true
+                }
+            },
+            {
+                "id": "liv_wall_scroll_2",
+                "kind": "wall_poster",
+                "name": "客厅挂轴",
+                "x": 2.85,
+                "z": 3.48,
+                "y": 1.28,
+                "width": 0.5,
+                "depth": 0.03,
+                "height": 0.68,
+                "rotation": 0,
+                "color": "#d9d4e3",
+                "accent_color": "#6b6482"
+            },
+            {
+                "id": "liv_balcony_curtain",
+                "kind": "curtain",
+                "name": "阳台灰色窗帘",
+                "x": 3.47,
+                "z": 4.6,
+                "width": 1.78,
+                "depth": 0.12,
+                "height": 1.46,
+                "rotation": -90,
+                "color": "#a8adb3",
+                "open_ratio": 0.48
+            },
+            {
+                "id": "bal_washer",
+                "kind": "washer",
+                "name": "阳台波轮洗衣机",
+                "washer_style": "top",
+                "x": 4,
+                "z": 5.43,
+                "width": 0.58,
+                "depth": 0.56,
+                "height": 0.85,
+                "rotation": 180
+            },
+            {
+                "id": "bal_drying_rack",
+                "kind": "drying_rack",
+                "name": "阳台晾衣架",
+                "x": 4.16,
+                "z": 4.35,
+                "width": 0.85,
+                "depth": 0.42,
+                "height": 1.32,
+                "rotation": 90
+            },
+            {
+                "id": "liv_blahaj_mini",
+                "kind": "blahaj",
+                "name": "宜家小鲨鱼 55cm",
+                "room": "living_room",
+                "x": 3.12,
+                "z": 5.56,
+                "y": 0.78,
+                "width": 0.24,
+                "depth": 0.55,
+                "height": 0.16,
+                "rotation": -35,
+                "note": "客厅桌角小鲨鱼 · 点我甩尾巴",
+                "museum": {
+                    "brand": "IKEA",
+                    "model": "BLÅHAJ 小鲨鱼 55cm",
+                    "category": "二次元收藏",
+                    "comment": "客厅桌角 55cm 迷你版大鲨鱼，桌搭气氛组。"
+                }
+            },
+            {
+                "id": "liv_switch_dock",
+                "kind": "console_switch",
+                "name": "Switch 底座主机",
+                "room": "living_room",
+                "x": 2.52,
+                "z": 5.56,
+                "y": 0.75,
+                "width": 0.24,
+                "depth": 0.06,
+                "height": 0.13,
+                "rotation": 180,
+                "note": "Pokopia 启动！",
+                "museum": {
+                    "brand": "Nintendo",
+                    "model": "Nintendo Switch 2",
+                    "category": "游戏与主机",
+                    "comment": "过年前入手，目前主力在玩 Pokopia，体验非常爽。只可惜有 Switch 2 的好友太少了。",
+                    "url": "https://www.nintendo.com/gaming-systems/switch-2/",
+                    "featured": true
+                }
+            },
+            {
+                "id": "liv_keyboard",
+                "kind": "keyboard",
+                "name": "Logitech MX Keys 无线键盘",
+                "room": "living_room",
+                "x": 2.42,
+                "z": 5.2,
+                "y": 0.75,
+                "width": 0.43,
+                "depth": 0.132,
+                "height": 0.02,
+                "rotation": 180,
+                "museum": {
+                    "brand": "Logitech",
+                    "model": "MX Keys 无线键盘",
+                    "category": "桌搭外设",
+                    "comment": "之前拿去公司上班用，现在拿回家配 MX Master 3 连主机了，Filco 圣手 2 代光荣退役。",
+                    "url": "https://www.logitech.com/zh-cn/products/keyboards/mx-keys-mac-wireless-keyboard.920-009559.html",
+                    "featured": true
+                },
+                "keyboard_style": "low_profile",
+                "color": "#32363e"
+            },
+            {
+                "id": "liv_mouse",
+                "kind": "mouse",
+                "name": "Logitech MX Master 3",
+                "room": "living_room",
+                "x": 2.13,
+                "z": 5.1,
+                "y": 0.75,
+                "width": 0.084,
+                "depth": 0.125,
+                "height": 0.051,
+                "rotation": 180,
+                "museum": {
+                    "brand": "Logitech",
+                    "model": "MX Master 3",
+                    "category": "桌搭外设",
+                    "comment": "曾经吃灰过一阵，现在是连着 Windows 主机的主力鼠标。",
+                    "url": "https://support.logi.com/hc/en-us/articles/360035271133-Getting-Started-MX-Master-3",
+                    "featured": true
+                }
+            },
+            {
+                "id": "liv_powerbank",
+                "kind": "power_bank",
+                "name": "Anker MagGo 磁吸充电宝",
+                "room": "living_room",
+                "x": 2.84,
+                "z": 5.08,
+                "y": 0.75,
+                "width": 0.072,
+                "depth": 0.106,
+                "height": 0.022,
+                "rotation": 168,
+                "museum": {
+                    "brand": "Anker",
+                    "model": "MagGo Qi2 10K 磁吸充电宝",
+                    "category": "充电设备",
+                    "price": "¥369",
+                    "comment": "没有上一个好用，我需要有支架的功能。",
+                    "url": "https://item.jd.com/10114585672375.html",
+                    "featured": true
+                }
+            },
+            {
+                "id": "liv_charger",
+                "kind": "charger",
+                "name": "Anker 140W 氮化镓充电器",
+                "room": "living_room",
+                "x": 2.88,
+                "z": 5.32,
+                "y": 0.75,
+                "width": 0.068,
+                "depth": 0.038,
+                "height": 0.068,
+                "rotation": 165,
+                "museum": {
+                    "brand": "Anker",
+                    "model": "140W 4口氮化镓充电器",
+                    "category": "充电设备",
+                    "comment": "其实并不需要 140W，只是图它有四个接口，日常刚好同时充电脑、手机、手表和平板。",
+                    "url": "https://www.anker.com/products/a2697-anker-charger-140w-4-port?variant=44320558055574",
+                    "featured": true
+                }
+            }
+        ],
+        "sprites": [
+            {
+                "id": "sp_marisa",
+                "name": "雾雨魔理沙大玩偶",
+                "preset": "marisa_plush",
+                "x": 3.05,
+                "z": 5.52,
+                "y": 1.24,
+                "scale": 0.36,
+                "note": "DA☆ZE！记得每 30 分钟起身活动",
+                "quotes": [
+                    "DA☆ZE！今天也要元气满满哦",
+                    "借走你的桌搭灵感啦 ☆",
+                    "Master Spark 准备就绪！"
+                ]
+            }
+        ],
+        "devices": [
+            {
+                "id": "dev_bed_lamp",
+                "entity": "light.bedroom_donut_lamp",
+                "name": "卧室甜甜圈壁灯",
+                "kind": "donut_lamp",
+                "room": "bedroom",
+                "x": 2.3,
+                "z": 1.4,
+                "y": 1.18,
+                "rotation": 90,
+                "color": "#ff8c3a"
+            },
+            {
+                "id": "dev_bed_purifier",
+                "entity": "fan.bedroom_purifier",
+                "name": "小米空净 5",
+                "kind": "air_purifier",
+                "room": "bedroom",
+                "x": 2.42,
+                "z": 2.31,
+                "y": 0,
+                "museum": {
+                    "brand": "小米",
+                    "model": "空气净化器 5",
+                    "category": "温湿度与空气",
+                    "comment": "曾经对抗北方空气的主力，回到广东基本吃灰，顺便兼职卧室高精度温湿度计。",
+                    "url": "https://www.mi.com/shop/buy/detail?product_id=20266&cfrom=search"
+                }
+            },
+            {
+                "id": "dev_bed_ac",
+                "entity": "climate.bedroom_ac",
+                "name": "卧室空调",
+                "kind": "ac",
+                "room": "bedroom",
+                "x": 4.62,
+                "z": 2.95,
+                "y": 1.66,
+                "rotation": -90
+            },
+            {
+                "id": "dev_liv_ac",
+                "entity": "climate.living_ac",
+                "name": "客厅空调",
+                "kind": "ac",
+                "room": "living_room",
+                "x": 3.43,
+                "z": 4.12,
+                "y": 1.7,
+                "rotation": -90
+            },
+            {
+                "id": "dev_desk_bar",
+                "entity": "light.desk_monitor_bar",
+                "name": "米家屏幕挂灯 1S",
+                "kind": "monitor_bar",
+                "room": "living_room",
+                "x": 2.43,
+                "z": 5.43,
+                "y": 1.27,
+                "rotation": 180,
+                "museum": {
+                    "brand": "米家",
+                    "model": "显示器挂灯 1S",
+                    "category": "照明设备",
+                    "comment": "当前这个算是用来做台灯了，照亮桌面刚好不反光。",
+                    "url": "https://www.mi.com/shop/buy/detail?product_id=15186"
+                }
+            },
+            {
+                "id": "dev_pc",
+                "entity": "switch.desktop_pc",
+                "name": "Windows 双屏主机",
+                "kind": "pc",
+                "room": "living_room",
+                "x": 2.38,
+                "z": 5.34,
+                "y": 0.75,
+                "rotation": 180,
+                "linked_entities": ["sensor.desktop_pc_cpu"],
+                "load_entity": "sensor.desktop_pc_cpu",
+                "specs": ["270° 海景房", "27\" 4K + 竖屏副屏"],
+                "hide_peripherals": true,
+                "museum": {
+                    "brand": "DIY / SAMA + LG",
+                    "model": "13600KF + 4070S · LG 27UQ850V 4K",
+                    "category": "主机与桌搭",
+                    "comment": "最近配的一台 270° 海景房主机，搭 LG 27\" 4K 显示器与竖屏副屏，现在下班后主力都是用它。",
+                    "url": "https://item.jd.com/100081317949.html",
+                    "featured": true
+                }
+            },
+            {
+                "id": "dev_homepod",
+                "entity": "media_player.homepod_mini",
+                "name": "HomePod mini",
+                "kind": "speaker",
+                "room": "living_room",
+                "x": 2.08,
+                "z": 5.26,
+                "y": 0.75,
+                "color": "#f2f0ec",
+                "museum": {
+                    "brand": "Apple",
+                    "model": "HomePod mini",
+                    "category": "音频与娱乐",
+                    "price": "¥438 (二手)",
+                    "comment": "二手入手了一个，继续践行「每月买一个物联网设备」的计划（不是😂）。音质比小爱好不少。",
+                    "url": "https://www.apple.com/homepod-mini/"
+                }
+            },
+            {
+                "id": "dev_tv",
+                "entity": "media_player.apple_tv",
+                "name": "客厅 Apple TV 4K",
+                "kind": "media_box",
+                "room": "living_room",
+                "x": 1.96,
+                "z": 5.12,
+                "y": 0.75,
+                "museum": {
+                    "brand": "Apple",
+                    "model": "Apple TV 4K",
+                    "category": "音频与娱乐",
+                    "comment": "结合 Infuse 是家里的主力播放器。",
+                    "url": "https://www.apple.com/apple-tv-4k/"
+                }
+            },
+            {
+                "id": "dev_diffuser",
+                "entity": "switch.living_diffuser",
+                "name": "米家香氛机",
+                "kind": "diffuser",
+                "room": "living_room",
+                "x": 1.32,
+                "z": 5.54,
+                "y": 1.05,
+                "linked_entities": ["light.living_diffuser_ambient"],
+                "museum": {
+                    "brand": "米家",
+                    "model": "智能香氛机",
+                    "category": "温湿度与空气",
+                    "comment": "公司活动送的，定了每天晚上八点到八点半定时喷喷。",
+                    "url": "https://www.mi.com/shop/buy/detail?product_id=20564"
+                }
+            },
+            {
+                "id": "dev_dehumidifier",
+                "entity": "humidifier.living_dehumidifier",
+                "name": "小米 13L 抽湿机",
+                "kind": "humidifier",
+                "room": "living_room",
+                "x": 1.05,
+                "z": 5.05,
+                "y": 0,
+                "museum": {
+                    "brand": "小米",
+                    "model": "抽湿机 13L",
+                    "category": "温湿度与空气",
+                    "comment": "比想像中要大要重，广东湿度 80% 降到 60% 感觉要倒无数次水～～",
+                    "url": "https://zhuanlan.zhihu.com/p/676013675"
+                }
+            },
+            {
+                "id": "dev_fan",
+                "entity": "fan.living_fan",
+                "name": "米家落地扇",
+                "kind": "fan",
+                "room": "living_room",
+                "x": 2.86,
+                "z": 4.18,
+                "y": 0,
+                "rotation": 110,
+                "museum": {
+                    "brand": "米家",
+                    "model": "直流变频落地扇",
+                    "category": "温湿度与空气",
+                    "comment": "现在在宿舍就用这个，配合空调循环风很舒服。",
+                    "url": "https://www.mi.com/shop/buy/detail?product_id=12010"
+                }
+            },
+            {
+                "id": "dev_table_lamp",
+                "entity": "light.living_desk_lamp",
+                "name": "米家 LED 台灯",
+                "kind": "desk_lamp",
+                "room": "living_room",
+                "x": 0.71,
+                "z": 3.8,
+                "y": 1.2,
+                "rotation": 180,
+                "museum": {
+                    "brand": "米家",
+                    "model": "LED 智能台灯",
+                    "category": "照明设备",
+                    "comment": "绝对神器，用了之后宿舍房间的顶灯就基本没开过了，联合小爱同学随叫随开。",
+                    "url": "https://www.mi.com/mjsmartlamp"
+                }
+            },
+            {
+                "id": "dev_entry_lamp",
+                "entity": "light.entry_ambient_lamp",
+                "name": "米家床头灯 2 (门口)",
+                "kind": "ambient_lamp",
+                "room": "living_room",
+                "x": 1.12,
+                "z": 5.58,
+                "y": 1.05,
+                "color": "#ffb973",
+                "museum": {
+                    "brand": "米家",
+                    "model": "床头灯 2（白色）",
+                    "category": "照明设备",
+                    "comment": "睡觉前看看漫画先～～ 现在放在入户三层收纳架上当氛围灯。",
+                    "url": "https://www.mi.com/hk/mi-bedside-lamp-2/"
+                }
+            },
+            {
+                "id": "dev_door",
+                "entity": "binary_sensor.entry_door",
+                "name": "入户门磁",
+                "kind": "door_sensor",
+                "room": "living_room",
+                "x": 0.58,
+                "z": 5.22,
+                "y": 1.42
+            },
+            {
+                "id": "dev_vacuum",
+                "entity": "vacuum.robot_vacuum",
+                "name": "米家扫拖 5",
+                "kind": "vacuum",
+                "room": "living_room",
+                "x": 1.06,
+                "z": 3.35,
+                "y": 0,
+                "rotation": 90,
+                "dock_x": 1.06,
+                "dock_z": 3.35,
+                "museum": {
+                    "brand": "米家",
+                    "model": "扫拖机器人 扫拖 5 (M40S 水箱版)",
+                    "category": "清洁家电",
+                    "comment": "出租屋没法连水龙头选了水箱版，真切体验到了每天到家都是非常干净的感觉。",
+                    "url": "https://detail.tmall.com/item.htm?id=917793243844",
+                    "featured": true
+                }
+            },
+            {
+                "id": "dev_rpi",
+                "entity": "sensor.rpi_cpu",
+                "name": "树莓派 4B",
+                "kind": "raspberry_pi",
+                "room": "living_room",
+                "x": 2.75,
+                "z": 5.56,
+                "y": 0.75,
+                "rotation": 180,
+                "linked_entities": ["sensor.rpi_temp", "sensor.rpi_memory"],
+                "load_entity": "sensor.rpi_cpu",
+                "specs": ["8GB RAM", "黑色 CNC 散热壳", "HAOS"],
+                "museum": {
+                    "brand": "Raspberry Pi",
+                    "model": "4 Model B · 8G (黑色金属散热壳)",
+                    "category": "主机与桌搭",
+                    "comment": "8G RAM，现在用来运行 HAOS，家里的全屋智能与这块 3D 仪表盘都跑在它上面。",
+                    "url": "https://www.raspberrypi.com/products/raspberry-pi-4-model-b/",
+                    "featured": true
+                }
+            }
+        ],
+        "presets": [
+            {
+                "id": "desk_macro",
+                "name": "桌搭特写",
+                "room": "living_room",
+                "target": [2.38, 1.05, 5.34],
+                "offset": [-0.35, 0.75, -1.98]
+            },
+            {
+                "id": "bed_cozy",
+                "name": "窝在床头",
+                "room": "bedroom",
+                "target": [3.25, 0.65, 1.34],
+                "offset": [1.55, 1.05, 1.45]
+            }
+        ]
+    },
+    "states": {
+        "person.resident": {
+            "entity_id": "person.resident",
+            "state": "home",
+            "attributes": {}
+        },
+        "sun.sun": {
+            "entity_id": "sun.sun",
+            "state": "above_horizon",
+            "attributes": {
+                "elevation": 34,
+                "azimuth": 195,
+                "rising": false
+            }
+        },
+        "weather.home": {
+            "entity_id": "weather.home",
+            "state": "partlycloudy",
+            "attributes": {
+                "temperature": 21.5
+            }
+        },
+        "sensor.living_temp": {
+            "entity_id": "sensor.living_temp",
+            "state": "22.4",
+            "attributes": {
+                "unit_of_measurement": "°C"
+            }
+        },
+        "sensor.bedroom_temp": {
+            "entity_id": "sensor.bedroom_temp",
+            "state": "21.8",
+            "attributes": {
+                "unit_of_measurement": "°C"
+            }
+        },
+        "sensor.bedroom_humidity": {
+            "entity_id": "sensor.bedroom_humidity",
+            "state": "54",
+            "attributes": {
+                "unit_of_measurement": "%"
+            }
+        },
+        "sensor.bedroom_pm25": {
+            "entity_id": "sensor.bedroom_pm25",
+            "state": "8",
+            "attributes": {
+                "unit_of_measurement": "μg/m³"
+            }
+        },
+        "light.bedroom_donut_lamp": {
+            "entity_id": "light.bedroom_donut_lamp",
+            "state": "on",
+            "attributes": {
+                "brightness": 220
+            }
+        },
+        "light.desk_monitor_bar": {
+            "entity_id": "light.desk_monitor_bar",
+            "state": "on",
+            "attributes": {
+                "brightness": 205
+            }
+        },
+        "light.living_desk_lamp": {
+            "entity_id": "light.living_desk_lamp",
+            "state": "off",
+            "attributes": {}
+        },
+        "light.entry_ambient_lamp": {
+            "entity_id": "light.entry_ambient_lamp",
+            "state": "on",
+            "attributes": {
+                "brightness": 180
+            }
+        },
+        "light.living_diffuser_ambient": {
+            "entity_id": "light.living_diffuser_ambient",
+            "state": "on",
+            "attributes": {}
+        },
+        "climate.bedroom_ac": {
+            "entity_id": "climate.bedroom_ac",
+            "state": "off",
+            "attributes": {
+                "temperature": 25,
+                "hvac_action": "off"
+            }
+        },
+        "climate.living_ac": {
+            "entity_id": "climate.living_ac",
+            "state": "off",
+            "attributes": {
+                "temperature": 24,
+                "hvac_action": "off"
+            }
+        },
+        "fan.bedroom_purifier": {
+            "entity_id": "fan.bedroom_purifier",
+            "state": "off",
+            "attributes": {
+                "percentage": 40
+            }
+        },
+        "fan.living_fan": {
+            "entity_id": "fan.living_fan",
+            "state": "off",
+            "attributes": {
+                "percentage": 50
+            }
+        },
+        "humidifier.living_dehumidifier": {
+            "entity_id": "humidifier.living_dehumidifier",
+            "state": "off",
+            "attributes": {}
+        },
+        "switch.living_diffuser": {
+            "entity_id": "switch.living_diffuser",
+            "state": "off",
+            "attributes": {}
+        },
+        "switch.desktop_pc": {
+            "entity_id": "switch.desktop_pc",
+            "state": "on",
+            "attributes": {}
+        },
+        "sensor.desktop_pc_cpu": {
+            "entity_id": "sensor.desktop_pc_cpu",
+            "state": "24",
+            "attributes": {
+                "unit_of_measurement": "%"
+            }
+        },
+        "sensor.rpi_cpu": {
+            "entity_id": "sensor.rpi_cpu",
+            "state": "10",
+            "attributes": {
+                "unit_of_measurement": "%"
+            }
+        },
+        "sensor.rpi_temp": {
+            "entity_id": "sensor.rpi_temp",
+            "state": "46.5",
+            "attributes": {
+                "unit_of_measurement": "°C"
+            }
+        },
+        "sensor.rpi_memory": {
+            "entity_id": "sensor.rpi_memory",
+            "state": "38",
+            "attributes": {
+                "unit_of_measurement": "%"
+            }
+        },
+        "media_player.apple_tv": {
+            "entity_id": "media_player.apple_tv",
+            "state": "off",
+            "attributes": {}
+        },
+        "media_player.homepod_mini": {
+            "entity_id": "media_player.homepod_mini",
+            "state": "off",
+            "attributes": {}
+        },
+        "binary_sensor.entry_door": {
+            "entity_id": "binary_sensor.entry_door",
+            "state": "off",
+            "attributes": {}
+        },
+        "vacuum.robot_vacuum": {
+            "entity_id": "vacuum.robot_vacuum",
+            "state": "docked",
+            "attributes": {}
+        }
+    }
+}

@@ -87,7 +87,7 @@ test("every non-/* Cache-Control rule detaches inherited Cache-Control with '! C
         );
     }
 
-    for (const immutablePattern of ["/_astro/*", "/fonts/*", "/images/*"]) {
+    for (const immutablePattern of ["/_astro/*", "/fonts/*", "/images/*", "/room-embed/assets/*"]) {
         const directives = byPattern.get(immutablePattern);
         assert.ok(directives, `Missing immutable header rule for ${immutablePattern}`);
         assert.ok(
