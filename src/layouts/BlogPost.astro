@@ -228,6 +228,7 @@ const structuredData = serializeJsonForHtml({
 
 				{/* 正文 */}
 				<div class="pt-10 space-y-10 text-secondary">
+					<slot name="before-prose" />
 					<Prose class="max-w-none text-secondary">
 						<slot />
 					</Prose>

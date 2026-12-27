@@ -1,5 +1,6 @@
 ---
 import { type CollectionEntry, getCollection, render } from "astro:content";
+import RoomEntryCard from "../components/RoomEntryCard.astro";
 import BlogPost from "../layouts/BlogPost.astro";
 import { parsePostId, postUrl } from "../utils/i18n";
 import { getRelatedPosts } from "../utils/relatedPosts";
@@ -64,6 +65,7 @@ const relatedPosts = getRelatedPosts(post, allPosts, {
     limit: 3,
     manualSlugs: configuredRelatedSlugs,
 });
+const showRoomEntryCard = locale === "zh" && baseSlug === "plrom";
 ---
 
 <BlogPost
@@ -79,5 +81,6 @@ const relatedPosts = getRelatedPosts(post, allPosts, {
     translationUrl={translationUrl}
     translationLocale={translationLocale}
 >
+    {showRoomEntryCard && <RoomEntryCard slot="before-prose" />}
     <Content />
 </BlogPost>

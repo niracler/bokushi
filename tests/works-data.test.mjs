@@ -13,6 +13,7 @@ if (typeof nodeModule.registerHooks === "function") {
 const { WORKS } = await import("../src/data/works.ts");
 
 const EXPECTED_IDS = [
+    "home-3d",
     "encore",
     "ai-literacy-series",
     "ai-programming-share",
@@ -21,14 +22,14 @@ const EXPECTED_IDS = [
     "nini-research",
 ];
 
-test("works list contains the curated 6 standalone Cloudflare entries in order", () => {
+test("works list contains the curated 7 standalone entries in order", () => {
     assert.deepEqual(
         WORKS.map((entry) => entry.id),
         EXPECTED_IDS,
     );
 });
 
-test("every work entry has non-empty fields and valid https URLs", () => {
+test("every work entry has non-empty fields and valid https or internal route URLs", () => {
     for (const entry of WORKS) {
         assert.ok(entry.id.trim().length > 0, "entry id must be non-empty");
         assert.ok(entry.title.trim().length > 0, `${entry.id} title must be non-empty`);
@@ -39,11 +40,24 @@ test("every work entry has non-empty fields and valid https URLs", () => {
             `${entry.id} previewAlt must be non-empty`,
         );
 
-        assert.match(entry.url, /^https:\/\//, `${entry.id} url must use https://`);
-        const parsed = new URL(entry.url);
-        assert.equal(parsed.protocol, "https:");
-        assert.ok(parsed.hostname.length > 0, `${entry.id} url must have a hostname`);
-        assert.equal(entry.host, parsed.hostname, `${entry.id} host must match url hostname`);
+        if (entry.url.startsWith("/")) {
+            assert.match(
+                entry.url,
+                /^\/[a-z0-9/-]+$/,
+                `${entry.id} internal url must be a clean path`,
+            );
+            assert.equal(
+                entry.host,
+                `niracler.com${entry.url}`,
+                `${entry.id} host must match internal path`,
+            );
+        } else {
+            assert.match(entry.url, /^https:\/\//, `${entry.id} url must use https://`);
+            const parsed = new URL(entry.url);
+            assert.equal(parsed.protocol, "https:");
+            assert.ok(parsed.hostname.length > 0, `${entry.id} url must have a hostname`);
+            assert.equal(entry.host, parsed.hostname, `${entry.id} host must match url hostname`);
+        }
 
         if (entry.repoUrl !== undefined) {
             assert.match(entry.repoUrl, /^https:\/\//, `${entry.id} repoUrl must use https://`);
@@ -52,6 +66,9 @@ test("every work entry has non-empty fields and valid https URLs", () => {
             assert.ok(parsedRepo.hostname.length > 0, `${entry.id} repoUrl must have a hostname`);
         }
     }
+
+    const home3d = WORKS.find((entry) => entry.id === "home-3d");
+    assert.equal(home3d?.repoUrl, "https://github.com/niracler/ha-home-3d");
 
     const encore = WORKS.find((entry) => entry.id === "encore");
     assert.equal(encore?.repoUrl, "https://github.com/niracler/encore");

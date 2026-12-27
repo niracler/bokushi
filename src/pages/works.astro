@@ -28,6 +28,8 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
                 {
                     WORKS.map((entry, index) => {
                         const isPriority = index < 2;
+                        const isExternal = /^https?:\/\//.test(entry.url);
+                        const cardHref = isExternal ? entry.url : resolveAsset(entry.url);
                         return (
                             <article
                                 class="surface-card surface-card--hover-border works-card"
@@ -53,19 +55,23 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
                                     <div class="works-card-head">
                                         <h3 class="works-card-title">
                                             <a
-                                                href={entry.url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
+                                                href={cardHref}
+                                                target={isExternal ? "_blank" : undefined}
+                                                rel={
+                                                    isExternal ? "noopener noreferrer" : undefined
+                                                }
                                                 class="works-card-link focus-accent"
                                             >
                                                 <span>{entry.title}</span>
-                                                <span class="sr-only">
-                                                    （站外链接，在新标签页打开）
-                                                </span>
+                                                {isExternal && (
+                                                    <span class="sr-only">
+                                                        （站外链接，在新标签页打开）
+                                                    </span>
+                                                )}
                                             </a>
                                         </h3>
                                         <span class="works-card-indicator" aria-hidden="true">
-                                            ↗
+                                            {isExternal ? "↗" : "→"}
                                         </span>
                                     </div>
 
