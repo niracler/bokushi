@@ -68,8 +68,8 @@ test("public/room-embed/room.json is strictly read-only and free of private HA i
 
 test("src/pages/room.astro references an existing embed bundle in public/room-embed/assets/", () => {
     const source = fs.readFileSync(ROOM_PAGE_PATH, "utf8");
-    const match = source.match(/\/room-embed\/assets\/(embed-[\w-]+\.js)/);
-    assert.ok(match, "room.astro must reference a hashed /room-embed/assets/embed-*.js bundle");
+    const match = source.match(/\/room-embed\/assets\/(embed-[\w-]+\.min\.js)/);
+    assert.ok(match, "room.astro must reference a hashed /room-embed/assets/embed-*.min.js bundle");
 
     const bundlePath = `${REPO_ROOT}public/room-embed/assets/${match[1]}`;
     assert.ok(fs.existsSync(bundlePath), `embed bundle missing: ${bundlePath}`);
