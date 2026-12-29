@@ -93,6 +93,7 @@ jobs:
         if: steps.pull.outputs.changed == 'true'
         run: |
           pnpm install --frozen-lockfile
+          pnpm exec playwright install chromium --with-deps
           pnpm lint
           pnpm check:types
           node --test tests/room-embed.test.mjs tests/headers.test.mjs
