@@ -24,9 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@8fccf151e3ba8038c49c5ce # v7.2.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+          cache: pnpm
 
       - name: Pull latest hakoniwa release bundle and verify SHA-256
         id: pull
@@ -86,9 +89,14 @@ jobs:
           echo "file=${TARGET_FILE}" >> "$GITHUB_OUTPUT"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Verify room-embed integrity and privacy guard
+      - name: Install dependencies and verify lint, types, tests, and build
         if: steps.pull.outputs.changed == 'true'
-        run: node --test tests/room-embed.test.mjs
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm check:types
+          node --test tests/room-embed.test.mjs tests/headers.test.mjs
+          pnpm build
 
       - name: Open or update pull request
         if: steps.pull.outputs.changed == 'true'
@@ -101,14 +109,23 @@ jobs:
           BRANCH="chore/sync-hakoniwa-card"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          REMOTE_SHA="$(git ls-remote --heads origin "$BRANCH" | awk '{print $1}')"
+          if [[ -n "$REMOTE_SHA" ]]; then
+            git fetch --depth=1 origin "refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+            LEASE_ARG="--force-with-lease=refs/heads/${BRANCH}:${REMOTE_SHA}"
+          else
+            LEASE_ARG="--force-with-lease=refs/heads/${BRANCH}:"
+          fi
+
           git checkout -B "$BRANCH"
           git add public/room-embed/assets/ src/pages/room.astro
           git commit -m "chore(room): sync hakoniwa-card to ${TAG}"
-          git push --force-with-lease origin "$BRANCH"
+          git push "$LEASE_ARG" origin "$BRANCH"
 
           EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
           TITLE="chore(room): 同步 hakoniwa 渲染引擎至 ${TAG}"
-          BODY="从 [niracler/hakoniwa ${TAG}](https://github.com/niracler/hakoniwa/releases/tag/${TAG}) 自动拉取并经 SHA-256 校验，将 \`/room\` 渲染引擎更新为 \`public/room-embed/assets/${TARGET_FILE}\`。已通过 \`tests/room-embed.test.mjs\` 隐私与完整性校验，待 CI 绿灯后即可合并。"
+          BODY="从 [niracler/hakoniwa ${TAG}](https://github.com/niracler/hakoniwa/releases/tag/${TAG}) 自动拉取并经 SHA-256 校验，将 \`/room\` 渲染引擎更新为 \`public/room-embed/assets/${TARGET_FILE}\`。本同步任务已在创建 PR 前通过 \`pnpm lint\`、\`pnpm check:types\`、\`room-embed / headers\` 测试与 \`pnpm build\`（使用默认 \`GITHUB_TOKEN\` 创建的 PR 不会自动触发 \`pull_request\` 事件，如需补跑全量 CI 可关闭并重开本 PR）。"
           if [[ -n "$EXISTING_PR" ]]; then
             gh pr edit "$EXISTING_PR" --title "$TITLE" --body "$BODY"
           else
