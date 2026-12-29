@@ -1,0 +1,134 @@
+name: Sync Hakoniwa Card Bundle
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Optional hakoniwa release tag (defaults to latest)
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-hakoniwa
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Pull latest hakoniwa release bundle and verify SHA-256
+        id: pull
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$INPUT_TAG" ]]; then
+            if ! [[ "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+              echo "Invalid hakoniwa release tag: $INPUT_TAG" >&2
+              exit 1
+            fi
+            API_URL="https://api.github.com/repos/niracler/hakoniwa/releases/tags/${INPUT_TAG}"
+          else
+            API_URL="https://api.github.com/repos/niracler/hakoniwa/releases/latest"
+          fi
+
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+
+          curl -fsSL -H "Accept: application/vnd.github+json" "$API_URL" -o "$TMP_DIR/release.json"
+          TAG="$(node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log(r.tag_name || "");' "$TMP_DIR/release.json")"
+          JS_URL="$(node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const a = (r.assets||[]).find(x=>x.name==="hakoniwa-card.js"); console.log(a?.browser_download_url || "");' "$TMP_DIR/release.json")"
+          SHA_URL="$(node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const a = (r.assets||[]).find(x=>x.name==="hakoniwa-card.js.sha256"); console.log(a?.browser_download_url || "");' "$TMP_DIR/release.json")"
+
+          if [[ -z "$TAG" || -z "$JS_URL" || -z "$SHA_URL" ]]; then
+            echo "Missing release tag or assets in hakoniwa release metadata" >&2
+            exit 1
+          fi
+
+          curl -fsSL "$JS_URL" -o "$TMP_DIR/hakoniwa-card.js"
+          curl -fsSL "$SHA_URL" -o "$TMP_DIR/hakoniwa-card.js.sha256"
+          (cd "$TMP_DIR" && sha256sum -c hakoniwa-card.js.sha256)
+
+          SHORT_HASH="$(awk '{print substr($1, 1, 8)}' "$TMP_DIR/hakoniwa-card.js.sha256")"
+          TARGET_FILE="hakoniwa-card-${SHORT_HASH}.min.js"
+
+          if [[ -f "public/room-embed/assets/${TARGET_FILE}" ]]; then
+            echo "Already up to date with ${TAG} (${TARGET_FILE})"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          rm -f public/room-embed/assets/hakoniwa-card-*.min.js
+          cp "$TMP_DIR/hakoniwa-card.js" "public/room-embed/assets/${TARGET_FILE}"
+
+          node -e '
+            const fs = require("node:fs");
+            const file = "src/pages/room.astro";
+            const src = fs.readFileSync(file, "utf8");
+            const next = src.replace(/\/room-embed\/assets\/hakoniwa-card-[a-f0-9]+\.min\.js/g, `/room-embed/assets/${process.argv[1]}`);
+            if (src === next) throw new Error("Failed to update hakoniwaScriptUrl in src/pages/room.astro");
+            fs.writeFileSync(file, next);
+          ' "$TARGET_FILE"
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "file=${TARGET_FILE}" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies and verify lint, types, tests, and build
+        if: steps.pull.outputs.changed == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install chromium --with-deps
+          pnpm lint
+          pnpm check:types
+          node --test tests/room-embed.test.mjs tests/headers.test.mjs
+          pnpm build
+
+      - name: Open or update pull request
+        if: steps.pull.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pull.outputs.tag }}
+          TARGET_FILE: ${{ steps.pull.outputs.file }}
+        run: |
+          set -euo pipefail
+          BRANCH="chore/sync-hakoniwa-card"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          REMOTE_SHA="$(git ls-remote --heads origin "$BRANCH" | awk '{print $1}')"
+          if [[ -n "$REMOTE_SHA" ]]; then
+            git fetch --depth=1 origin "refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+            LEASE_ARG="--force-with-lease=refs/heads/${BRANCH}:${REMOTE_SHA}"
+          else
+            LEASE_ARG="--force-with-lease=refs/heads/${BRANCH}:"
+          fi
+
+          git checkout -B "$BRANCH"
+          git add public/room-embed/assets/ src/pages/room.astro
+          git commit -m "chore(room): sync hakoniwa-card to ${TAG}"
+          git push "$LEASE_ARG" origin "$BRANCH"
+
+          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          TITLE="chore(room): 同步 hakoniwa 渲染引擎至 ${TAG}"
+          BODY="从 [niracler/hakoniwa ${TAG}](https://github.com/niracler/hakoniwa/releases/tag/${TAG}) 自动拉取并经 SHA-256 校验，将 \`/room\` 渲染引擎更新为 \`public/room-embed/assets/${TARGET_FILE}\`。本同步任务已在创建 PR 前通过 \`pnpm lint\`、\`pnpm check:types\`、\`room-embed / headers\` 测试与 \`pnpm build\`（使用默认 \`GITHUB_TOKEN\` 创建的 PR 不会自动触发 \`pull_request\` 事件，如需补跑全量 CI 可关闭并重开本 PR）。"
+          if [[ -n "$EXISTING_PR" ]]; then
+            gh pr edit "$EXISTING_PR" --title "$TITLE" --body "$BODY"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$BODY"
+          fi

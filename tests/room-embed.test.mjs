@@ -21,15 +21,17 @@ const FORBIDDEN_PATTERNS = [
     /\/local-assets\//i,
     /ha\.niracler/i,
     /100\.109\./,
+    /100\.125\./,
     /192\.168\./,
     /desktop_6qmq2l7/i,
     /tianyuan_lunar/i,
     /trace_underlay/i,
     /remote_sections/i,
     /quick_actions/i,
+    /music_assistant/i,
 ];
 
-test("public/room-embed/room.json is strictly read-only and free of private HA identifiers", () => {
+test("public/room-embed/room.json is strictly sandboxed and free of private HA identifiers", () => {
     const raw = fs.readFileSync(ROOM_JSON_PATH, "utf8");
 
     for (const pattern of FORBIDDEN_PATTERNS) {
@@ -41,37 +43,39 @@ test("public/room-embed/room.json is strictly read-only and free of private HA i
     }
 
     const bundle = JSON.parse(raw);
-    assert.ok(bundle.config && typeof bundle.config === "object", "bundle.config must exist");
+    assert.equal(bundle.sandbox, true, "room.json must declare sandbox: true");
+    assert.equal(
+        bundle.card?.type,
+        "custom:hakoniwa-card",
+        "card.type must be custom:hakoniwa-card",
+    );
     assert.ok(bundle.states && typeof bundle.states === "object", "bundle.states must exist");
-    assert.equal(bundle.config.readonly, true, "room embed config must enforce readonly: true");
-    assert.equal(bundle.config.allow_sandbox, true, "room embed config must enable sandbox mode");
-    assert.ok(Array.isArray(bundle.config.rooms) && bundle.config.rooms.length === 4);
 
-    // Every image_url referenced in walls/furniture must resolve to an existing file in public/
-    const imageUrls = [];
-    for (const wall of bundle.config.walls ?? []) {
-        for (const opening of wall.openings ?? []) {
-            if (opening.poster?.image_url) imageUrls.push(opening.poster.image_url);
-        }
-    }
-    for (const item of bundle.config.furniture ?? []) {
-        if (item.image_url) imageUrls.push(item.image_url);
-    }
+    const diorama = bundle.card?.diorama;
+    assert.ok(diorama && typeof diorama === "object", "card.diorama must exist");
+    assert.ok(Array.isArray(diorama.rooms) && diorama.rooms.length === 4, "expected 4 rooms");
+    assert.ok(Array.isArray(diorama.bindings) && diorama.bindings.length >= 12);
+    assert.ok(Array.isArray(diorama.exhibits) && diorama.exhibits.length >= 15);
 
-    assert.ok(imageUrls.length >= 3, "expected at least 3 wall/door scroll artworks");
-    for (const imageUrl of imageUrls) {
-        assert.match(imageUrl, /^\/room-embed\/assets\/[\w.-]+\.webp$/);
-        const assetPath = `${REPO_ROOT}public${imageUrl}`;
-        assert.ok(fs.existsSync(assetPath), `referenced room asset missing: ${assetPath}`);
-    }
+    assert.match(
+        diorama.model,
+        /^\/room-embed\/assets\/home-[a-f0-9]{8}\.glb$/,
+        "diorama.model must reference a hashed /room-embed/assets/home-*.glb asset",
+    );
+    const glbPath = `${REPO_ROOT}public${diorama.model}`;
+    assert.ok(fs.existsSync(glbPath), `referenced glb model missing: ${glbPath}`);
+    assert.ok(fs.statSync(glbPath).size > 100_000, "glb model should be non-empty");
 });
 
-test("src/pages/room.astro references an existing embed bundle in public/room-embed/assets/", () => {
+test("src/pages/room.astro references an existing hakoniwa bundle in public/room-embed/assets/", () => {
     const source = fs.readFileSync(ROOM_PAGE_PATH, "utf8");
-    const match = source.match(/\/room-embed\/assets\/(embed-[\w-]+\.min\.js)/);
-    assert.ok(match, "room.astro must reference a hashed /room-embed/assets/embed-*.min.js bundle");
+    const match = source.match(/\/room-embed\/assets\/(hakoniwa-card-[a-f0-9]{8}\.min\.js)/);
+    assert.ok(
+        match,
+        "room.astro must reference a hashed /room-embed/assets/hakoniwa-card-*.min.js bundle",
+    );
 
     const bundlePath = `${REPO_ROOT}public/room-embed/assets/${match[1]}`;
-    assert.ok(fs.existsSync(bundlePath), `embed bundle missing: ${bundlePath}`);
-    assert.ok(fs.statSync(bundlePath).size > 100_000, "embed bundle should be non-empty");
+    assert.ok(fs.existsSync(bundlePath), `hakoniwa bundle missing: ${bundlePath}`);
+    assert.ok(fs.statSync(bundlePath).size > 100_000, "hakoniwa bundle should be non-empty");
 });
