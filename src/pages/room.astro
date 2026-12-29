@@ -10,9 +10,9 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 
 const pageTitle = `我的房间 3D · ${t(locale, "site.title")}`;
 const pageDescription =
-    "22.8㎡ 一室一厅的交互式 3D/2D 立体户型与好物博物志，支持桌面与移动端旋转浏览、单品 3D 品鉴和只读灯光试玩。";
+    "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭与好物博物志，支持桌面与移动端旋转浏览、单品点评与本地灯光沙盒试玩。";
 const previewImage = resolveAsset("/images/works/home-3d.webp");
-const embedScriptUrl = resolveAsset("/room-embed/assets/embed-BaQDHZGR.min.js");
+const hakoniwaScriptUrl = resolveAsset("/room-embed/assets/hakoniwa-card-ddf2a4ed.min.js");
 const roomConfigUrl = resolveAsset("/room-embed/room.json");
 ---
 
@@ -32,6 +32,37 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
                 <h1 class="room-title">我的房间 3D</h1>
             </nav>
             <div class="room-topbar-actions">
+                <div
+                    id="room-time-switch"
+                    class="room-time-switch"
+                    role="group"
+                    aria-label="模拟光线时段"
+                >
+                    <button
+                        type="button"
+                        class="room-time-btn focus-accent is-active"
+                        data-time="day"
+                        aria-pressed="true"
+                    >
+                        白天
+                    </button>
+                    <button
+                        type="button"
+                        class="room-time-btn focus-accent"
+                        data-time="golden"
+                        aria-pressed="false"
+                    >
+                        黄昏
+                    </button>
+                    <button
+                        type="button"
+                        class="room-time-btn focus-accent"
+                        data-time="night"
+                        aria-pressed="false"
+                    >
+                        夜晚
+                    </button>
+                </div>
                 <a href={resolveAsset("/plrom")} class="room-action-link focus-accent">
                     <span>心头好清单</span>
                 </a>
@@ -42,13 +73,11 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
         </header>
 
         <main id="main-content" class="room-stage" aria-label="我的房间交互式 3D 与 2D 视图">
-            <home-3d-viewer
-                config-url={roomConfigUrl}
-                interaction-gate="never"
-                allow-sandbox="true"
-                time-scrubber="true"
-                drawer="true"
-            ></home-3d-viewer>
+            <hakoniwa-card
+                id="hakoniwa-room"
+                data-config-url={roomConfigUrl}
+                data-base-url={baseUrl}
+            ></hakoniwa-card>
 
             <noscript>
                 <div class="room-noscript">
@@ -65,7 +94,10 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
             </noscript>
         </main>
 
-        <script type="module" src={embedScriptUrl}></script>
+        <script type="module" src={hakoniwaScriptUrl}></script>
+        <script>
+            import "../scripts/room-sandbox";
+        </script>
     </body>
 </html>
 
@@ -137,7 +169,7 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
     .room-back-link:hover,
     .room-action-link:hover {
         color: var(--color-accent-dark);
-        background: var(--color-accent-tint-8);
+        background: var(--color-accent-tint);
     }
 
     :global(html[data-theme="dark"]) .room-back-link:hover,
@@ -146,7 +178,7 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
     }
 
     .room-divider {
-        color: var(--color-border-strong);
+        color: var(--color-border);
         font-size: var(--font-size-sm);
         user-select: none;
     }
@@ -164,7 +196,45 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--space-1);
+        gap: var(--space-2);
+    }
+
+    .room-time-switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        border-radius: var(--radius-sm);
+        background: var(--color-bg-muted);
+        border: 1px solid var(--color-border-soft);
+    }
+
+    .room-time-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--color-text-secondary);
+        font: inherit;
+        font-size: var(--font-size-xs);
+        font-weight: 500;
+        line-height: 1.2;
+        min-block-size: 1.75rem;
+        padding-inline: var(--space-2);
+        border-radius: calc(var(--radius-sm) - 2px);
+        cursor: pointer;
+        transition:
+            color var(--transition-fast),
+            background-color var(--transition-fast);
+    }
+
+    .room-time-btn:hover {
+        color: var(--color-text-primary);
+    }
+
+    .room-time-btn.is-active {
+        background: var(--color-bg-surface);
+        color: var(--color-text-primary);
+        font-weight: 600;
     }
 
     .room-stage {
@@ -179,11 +249,12 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
         overflow: hidden;
     }
 
-    .room-stage home-3d-viewer {
+    .room-stage hakoniwa-card {
         display: block;
         inline-size: 100%;
         block-size: 100%;
         min-block-size: 0;
+        --_card-height: 100%;
     }
 
     .room-noscript {
@@ -219,14 +290,15 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
 
     @media (pointer: coarse) {
         .room-back-link,
-        .room-action-link {
+        .room-action-link,
+        .room-time-btn {
             min-block-size: 2.75rem;
             min-inline-size: 2.75rem;
             justify-content: center;
         }
     }
 
-    @media (max-width: 480px) {
+    @media (max-width: 600px) {
         .room-divider,
         .room-title {
             display: none;
