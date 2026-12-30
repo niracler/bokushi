@@ -5,13 +5,13 @@ const roomHref = resolveAsset("/room");
 const previewSrc = resolveAsset("/images/works/home-3d.webp");
 ---
 
-<aside class="room-entry-wrap" aria-label="3D 房间交互式入口">
+<aside class="room-entry-wrap" aria-label="Niracler 的小窝入口">
     <div class="surface-card surface-card--hover-border room-entry-card">
         <div class="room-entry-media">
             <div class="room-entry-frame">
                 <img
                     src={previewSrc}
-                    alt="我的房间 3D 立体户型预览，展示 22.8 平方米一室一厅的桌搭外设与日常物件"
+                    alt="Niracler 的小窝 3D 立体户型预览，展示 22.8 平方米一室一厅的桌搭外设与日常物件"
                     width="1200"
                     height="750"
                     loading="eager"
@@ -23,22 +23,14 @@ const previewSrc = resolveAsset("/images/works/home-3d.webp");
         </div>
         <div class="room-entry-body">
             <div class="room-entry-head">
-                <span class="eyebrow">3D ROOM · 22.8 ㎡</span>
-                <span class="pill" data-tone="accent">3D / 2D 博物志</span>
+                <h2 class="room-entry-title">
+                    <a href={roomHref} class="room-entry-link focus-accent">
+                        <span>Niracler 的小窝</span>
+                    </a>
+                </h2>
+                <span class="room-entry-indicator" aria-hidden="true">→</span>
             </div>
-            <h2 class="room-entry-title">
-                <a href={roomHref} class="room-entry-link focus-accent">
-                    <span>走进我的 3D 房间，按空间逛逛这些好物</span>
-                </a>
-            </h2>
-            <p class="room-entry-desc">
-                把清单里的桌搭外设、智能家电与二次元收藏摆进了真实比例的一室一厅：可旋转视角、切换
-                2D 平面、点击物件打开 3D 博物志细看，还能在沙盒里试玩灯光。
-            </p>
-            <div class="room-entry-cta" aria-hidden="true">
-                <span>进入 3D 房间逛逛</span>
-                <span>→</span>
-            </div>
+            <p class="room-entry-desc">把好物清单摆进了 22.8 ㎡ 的 3D 房间，按空间逛逛。</p>
         </div>
     </div>
 </aside>
@@ -72,7 +64,7 @@ const previewSrc = resolveAsset("/images/works/home-3d.webp");
     }
 
     .room-entry-media {
-        padding: var(--space-3);
+        padding: var(--space-2);
         background: color-mix(in srgb, var(--color-bg-muted) 62%, var(--color-border) 38%);
         border-bottom: 1px solid var(--color-border-soft);
     }
@@ -109,17 +101,18 @@ const previewSrc = resolveAsset("/images/works/home-3d.webp");
     .room-entry-body {
         display: flex;
         flex-direction: column;
+        justify-content: center;
         gap: var(--space-2);
-        padding: var(--space-4) var(--space-5);
+        padding: var(--space-4);
         min-inline-size: 0;
     }
 
     .room-entry-head {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: var(--space-2);
+        gap: var(--space-3);
+        min-inline-size: 0;
     }
 
     .room-entry-title {
@@ -158,33 +151,37 @@ const previewSrc = resolveAsset("/images/works/home-3d.webp");
         color: var(--color-accent);
     }
 
+    .room-entry-indicator {
+        flex-shrink: 0;
+        font-size: var(--font-size-base);
+        line-height: 1;
+        color: var(--color-text-muted);
+        transition: color var(--transition-base);
+    }
+
+    .room-entry-card:hover .room-entry-indicator,
+    .room-entry-card:has(.room-entry-link:focus-visible) .room-entry-indicator {
+        color: var(--color-accent-dark);
+    }
+
+    :global(html[data-theme="dark"]) .room-entry-card:hover .room-entry-indicator,
+    :global(html[data-theme="dark"])
+        .room-entry-card:has(.room-entry-link:focus-visible)
+        .room-entry-indicator {
+        color: var(--color-accent);
+    }
+
     .room-entry-desc {
         margin: 0;
         font-size: var(--font-size-sm);
-        line-height: var(--line-height-relaxed);
+        line-height: var(--line-height-compact);
         color: var(--color-text-secondary);
         text-wrap: pretty;
     }
 
-    .room-entry-cta {
-        margin-block-start: auto;
-        padding-block-start: var(--space-2);
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-1);
-        font-size: var(--font-size-sm);
-        font-weight: 600;
-        color: var(--color-link);
-        transition: color var(--transition-base);
-    }
-
-    .room-entry-card:hover .room-entry-cta {
-        color: var(--color-link-hover);
-    }
-
-    @container room-entry (inline-size >= 36rem) {
+    @container room-entry (inline-size >= 30rem) {
         .room-entry-card {
-            grid-template-columns: minmax(13.5rem, 16rem) minmax(0, 1fr);
+            grid-template-columns: minmax(9.5rem, 11.5rem) minmax(0, 1fr);
             align-items: stretch;
         }
 
@@ -196,7 +193,7 @@ const previewSrc = resolveAsset("/images/works/home-3d.webp");
         }
 
         .room-entry-body {
-            padding: var(--space-5);
+            padding: var(--space-4) var(--space-5);
         }
     }
 </style>
