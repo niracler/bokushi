@@ -22,6 +22,7 @@ interface HakoniwaCardElement extends HTMLElement {
     setConfig(config: Record<string, unknown>): void;
     hass?: {
         states: Record<string, HassEntityState>;
+        themes?: { darkMode?: boolean };
         callService(
             domain: string,
             service: string,
@@ -209,6 +210,7 @@ async function initRoomSandbox(): Promise<void> {
     const pushHass = (): void => {
         card.hass = {
             states,
+            themes: { darkMode: appliedTheme === "dark" },
             async callService(domain, service, serviceData) {
                 states = applySandboxService(states, domain, service, serviceData);
                 pushHass();
