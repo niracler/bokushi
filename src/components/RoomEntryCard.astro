@@ -1,8 +1,10 @@
 ---
+import { ROOM_PREVIEW_PATH } from "../data/works";
+
 const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 const roomHref = resolveAsset("/room");
-const previewSrc = resolveAsset("/images/works/home-3d.webp");
+const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
 ---
 
 <aside class="room-entry-wrap" aria-label="Niracler 的小窝入口">

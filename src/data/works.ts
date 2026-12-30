@@ -5,23 +5,33 @@ export interface WorkEntry {
     url: string;
     host: string;
     preview: string;
+    previewVersion?: string;
     previewAlt: string;
     repoUrl?: string;
 }
 
+export function getWorkPreviewPath(entry: Pick<WorkEntry, "preview" | "previewVersion">): string {
+    return entry.previewVersion ? `${entry.preview}?v=${entry.previewVersion}` : entry.preview;
+}
+
+const HOME_3D_WORK: WorkEntry = {
+    id: "home-3d",
+    title: "Niracler 的小窝",
+    description:
+        "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭，支持旋转浏览、设备灯光沙盒试玩与房间物件互动。",
+    url: "/room",
+    host: "niracler.com/room",
+    preview: "/images/works/home-3d.webp",
+    previewVersion: "efe52fcd",
+    previewAlt:
+        "Niracler 的小窝 3D 交互式立体户型预览，呈现 22.8 平方米一室一厅的桌搭外设、智能设备与房间光影",
+    repoUrl: "https://github.com/niracler/ha-home-3d",
+};
+
+export const ROOM_PREVIEW_PATH = getWorkPreviewPath(HOME_3D_WORK);
+
 export const WORKS: readonly WorkEntry[] = [
-    {
-        id: "home-3d",
-        title: "Niracler 的小窝",
-        description:
-            "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭，支持旋转浏览、设备灯光沙盒试玩与房间物件互动。",
-        url: "/room",
-        host: "niracler.com/room",
-        preview: "/images/works/home-3d.webp",
-        previewAlt:
-            "Niracler 的小窝 3D 交互式立体户型预览，呈现 22.8 平方米一室一厅的桌搭外设、智能设备与房间光影",
-        repoUrl: "https://github.com/niracler/ha-home-3d",
-    },
+    HOME_3D_WORK,
     {
         id: "encore",
         title: "Encore",

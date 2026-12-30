@@ -155,7 +155,7 @@ async function initRoomSandbox(): Promise<void> {
     const baseUrl = (card.dataset.baseUrl ?? "").replace(/\/$/, "");
     if (!configUrl) return;
 
-    const response = await fetch(configUrl);
+    const response = await fetch(configUrl, { cache: "no-cache" });
     if (!response.ok) {
         throw new Error(`Failed to load room sandbox config (${response.status})`);
     }

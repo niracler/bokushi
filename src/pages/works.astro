@@ -1,5 +1,5 @@
 ---
-import { WORKS } from "../data/works";
+import { getWorkPreviewPath, WORKS } from "../data/works";
 import Page from "../layouts/Page.astro";
 
 export const prerender = true;
@@ -38,7 +38,7 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
                                 <div class="works-card-media">
                                     <div class="works-card-frame">
                                         <img
-                                            src={resolveAsset(entry.preview)}
+                                            src={resolveAsset(getWorkPreviewPath(entry))}
                                             alt={entry.previewAlt}
                                             width="1200"
                                             height="750"
