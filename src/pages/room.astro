@@ -14,7 +14,7 @@ const pageTitle = "Niracler 的小窝";
 const pageDescription =
     "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭，支持桌面与移动端旋转浏览、物件互动与本地灯光沙盒试玩。";
 const previewImage = resolveAsset(ROOM_PREVIEW_PATH);
-const hakoniwaScriptUrl = resolveAsset("/room-embed/assets/hakoniwa-card-308761b2.min.js");
+const hakoniwaScriptUrl = resolveAsset("/room-embed/assets/hakoniwa-card-eca80f94.min.js");
 const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
 ---
 
@@ -188,19 +188,52 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
         inline-size: 100%;
         block-size: 100%;
         min-block-size: 0;
+        background: #f7f4ee;
         --_card-height: 100%;
+        --hakoniwa-bg: #f7f4ee;
+        --hakoniwa-surface: #fdfbf7;
+        --hakoniwa-surface-solid: #fdfbf7;
+        --hakoniwa-raised: #efe9df;
+        --hakoniwa-ink: #1f1b16;
+        --hakoniwa-ink-muted: #5e554a;
+        --hakoniwa-ink-subtle: #72685c;
+        --hakoniwa-hairline: rgba(31, 27, 22, 0.12);
+        --hakoniwa-hairline-strong: rgba(31, 27, 22, 0.24);
+        --hakoniwa-brand: var(--color-accent);
+        --hakoniwa-night-bg: #f7f4ee;
+        --hakoniwa-night-surface: #fdfbf7;
+        --hakoniwa-night-surface-solid: #fdfbf7;
+        --hakoniwa-night-raised: #efe9df;
+        --hakoniwa-night-ink: #1f1b16;
+        --hakoniwa-night-ink-muted: #5e554a;
+        --hakoniwa-night-ink-subtle: #72685c;
+        --hakoniwa-night-hairline: rgba(31, 27, 22, 0.12);
+        --hakoniwa-night-hairline-strong: rgba(31, 27, 22, 0.24);
+        --hakoniwa-night-brand: var(--color-accent);
     }
 
     :global(html[data-theme="dark"]) .room-stage hakoniwa-card {
-        --hakoniwa-bg: var(--color-bg-muted);
-        --hakoniwa-surface: color-mix(in srgb, var(--color-bg-surface) 90%, transparent);
-        --hakoniwa-surface-solid: var(--color-bg-surface);
-        --hakoniwa-ink: var(--color-text-primary);
-        --hakoniwa-ink-muted: var(--color-text-secondary);
-        --hakoniwa-ink-subtle: var(--color-text-muted);
-        --hakoniwa-hairline: var(--color-border-soft);
-        --hakoniwa-hairline-strong: var(--color-border);
-        --hakoniwa-accent: var(--color-success);
+        background: #26221e;
+        --hakoniwa-bg: #26221e;
+        --hakoniwa-surface: #322d27;
+        --hakoniwa-surface-solid: #322d27;
+        --hakoniwa-raised: #3d3730;
+        --hakoniwa-ink: #f3eee6;
+        --hakoniwa-ink-muted: #d2c9bb;
+        --hakoniwa-ink-subtle: #a59b8d;
+        --hakoniwa-hairline: rgba(243, 238, 230, 0.14);
+        --hakoniwa-hairline-strong: rgba(243, 238, 230, 0.28);
+        --hakoniwa-brand: var(--color-accent);
+        --hakoniwa-night-bg: #26221e;
+        --hakoniwa-night-surface: #322d27;
+        --hakoniwa-night-surface-solid: #322d27;
+        --hakoniwa-night-raised: #3d3730;
+        --hakoniwa-night-ink: #f3eee6;
+        --hakoniwa-night-ink-muted: #d2c9bb;
+        --hakoniwa-night-ink-subtle: #a59b8d;
+        --hakoniwa-night-hairline: rgba(243, 238, 230, 0.14);
+        --hakoniwa-night-hairline-strong: rgba(243, 238, 230, 0.28);
+        --hakoniwa-night-brand: var(--color-accent);
     }
 
     .room-noscript {
