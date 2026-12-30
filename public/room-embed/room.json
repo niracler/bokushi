@@ -8,7 +8,7 @@
         "default_mode": "3d",
         "theme_mode": "auto",
         "diorama": {
-            "model": "/room-embed/assets/home-e78ca00c.glb",
+            "model": "/room-embed/assets/home-efe52fcd.glb",
             "north_angle": 90,
             "environment": {
                 "sun_entity": "sun.sun",

@@ -14,7 +14,7 @@ export const WORKS: readonly WorkEntry[] = [
         id: "home-3d",
         title: "Niracler 的小窝",
         description:
-            "22.8㎡ 一室一厅的交互式 3D/2D 立体户型与好物博物志，支持旋转浏览、单品 3D 品鉴和只读灯光试玩。",
+            "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭，支持旋转浏览、设备灯光沙盒试玩与房间物件互动。",
         url: "/room",
         host: "niracler.com/room",
         preview: "/images/works/home-3d.webp",
