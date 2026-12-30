@@ -8,7 +8,7 @@ const locale = getLocale(Astro.currentLocale);
 const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 
-const pageTitle = `我的房间 3D · ${t(locale, "site.title")}`;
+const pageTitle = "Niracler 的小窝";
 const pageDescription =
     "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭与好物博物志，支持桌面与移动端旋转浏览、单品点评与本地灯光沙盒试玩。";
 const previewImage = resolveAsset("/images/works/home-3d.webp");
@@ -23,13 +23,13 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
     </head>
     <body class="room-page">
         <header class="room-topbar">
-            <nav class="room-topbar-nav" aria-label="房间页面导航">
+            <nav class="room-topbar-nav" aria-label="小窝页面导航">
                 <a href={resolveAsset("/")} class="room-back-link focus-accent">
                     <span aria-hidden="true">←</span>
                     <span>{t(locale, "site.title")}</span>
                 </a>
                 <span class="room-divider" aria-hidden="true">/</span>
-                <h1 class="room-title">我的房间 3D</h1>
+                <h1 class="room-title">小窝</h1>
             </nav>
             <div class="room-topbar-actions">
                 <div
@@ -72,7 +72,7 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
             </div>
         </header>
 
-        <main id="main-content" class="room-stage" aria-label="我的房间交互式 3D 与 2D 视图">
+        <main id="main-content" class="room-stage" aria-label="Niracler 的小窝交互式 3D 与 2D 视图">
             <hakoniwa-card
                 id="hakoniwa-room"
                 data-config-url={roomConfigUrl}
@@ -84,7 +84,7 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json");
                     <div class="surface-card room-noscript-card">
                         <h2>需要启用 JavaScript</h2>
                         <p>
-                            当前浏览器未启用 JavaScript，无法加载交互式 3D 房间；你可以先阅读文字版好物清单。
+                            当前浏览器未启用 JavaScript，无法加载交互式 3D 小窝；你可以先阅读文字版好物清单。
                         </p>
                         <a href={resolveAsset("/plrom")} class="underline-link focus-accent">
                             前往心头好清单 →

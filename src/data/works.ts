@@ -12,14 +12,14 @@ export interface WorkEntry {
 export const WORKS: readonly WorkEntry[] = [
     {
         id: "home-3d",
-        title: "我的房间 3D",
+        title: "Niracler 的小窝",
         description:
             "22.8㎡ 一室一厅的交互式 3D/2D 立体户型与好物博物志，支持旋转浏览、单品 3D 品鉴和只读灯光试玩。",
         url: "/room",
         host: "niracler.com/room",
         preview: "/images/works/home-3d.webp",
         previewAlt:
-            "我的房间 3D 交互式立体户型预览，呈现 22.8 平方米一室一厅的桌搭外设、智能设备与房间光影",
+            "Niracler 的小窝 3D 交互式立体户型预览，呈现 22.8 平方米一室一厅的桌搭外设、智能设备与房间光影",
         repoUrl: "https://github.com/niracler/ha-home-3d",
     },
     {
