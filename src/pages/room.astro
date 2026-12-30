@@ -1,5 +1,6 @@
 ---
 import BaseHead from "../components/BaseHead.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
 import { ROOM_PREVIEW_PATH } from "../data/works";
 import { getLocale, t } from "../i18n/ui";
 
@@ -33,37 +34,7 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
                 <h1 class="room-title">小窝</h1>
             </nav>
             <div class="room-topbar-actions">
-                <div
-                    id="room-time-switch"
-                    class="room-time-switch"
-                    role="group"
-                    aria-label="模拟光线时段"
-                >
-                    <button
-                        type="button"
-                        class="room-time-btn focus-accent is-active"
-                        data-time="day"
-                        aria-pressed="true"
-                    >
-                        白天
-                    </button>
-                    <button
-                        type="button"
-                        class="room-time-btn focus-accent"
-                        data-time="golden"
-                        aria-pressed="false"
-                    >
-                        黄昏
-                    </button>
-                    <button
-                        type="button"
-                        class="room-time-btn focus-accent"
-                        data-time="night"
-                        aria-pressed="false"
-                    >
-                        夜晚
-                    </button>
-                </div>
+                <ThemeToggle variant="header" />
                 <a href={resolveAsset("/plrom")} class="room-action-link focus-accent">
                     <span>心头好清单</span>
                 </a>
@@ -126,9 +97,9 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
         align-items: center;
         justify-content: space-between;
         gap: var(--space-2) var(--space-4);
-        min-block-size: 2.875rem;
-        padding-block: var(--space-2);
-        padding-block-start: max(var(--space-2), env(safe-area-inset-top, 0px));
+        min-block-size: 3rem;
+        padding-block: var(--space-1);
+        padding-block-start: max(var(--space-1), env(safe-area-inset-top, 0px));
         padding-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
         padding-inline-end: max(var(--space-4), env(safe-area-inset-right, 0px));
         background: var(--color-bg-surface);
@@ -200,44 +171,6 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
         gap: var(--space-2);
     }
 
-    .room-time-switch {
-        display: inline-flex;
-        align-items: center;
-        gap: 2px;
-        padding: 2px;
-        border-radius: var(--radius-sm);
-        background: var(--color-bg-muted);
-        border: 1px solid var(--color-border-soft);
-    }
-
-    .room-time-btn {
-        appearance: none;
-        border: 0;
-        background: transparent;
-        color: var(--color-text-secondary);
-        font: inherit;
-        font-size: var(--font-size-xs);
-        font-weight: 500;
-        line-height: 1.2;
-        min-block-size: 1.75rem;
-        padding-inline: var(--space-2);
-        border-radius: calc(var(--radius-sm) - 2px);
-        cursor: pointer;
-        transition:
-            color var(--transition-fast),
-            background-color var(--transition-fast);
-    }
-
-    .room-time-btn:hover {
-        color: var(--color-text-primary);
-    }
-
-    .room-time-btn.is-active {
-        background: var(--color-bg-surface);
-        color: var(--color-text-primary);
-        font-weight: 600;
-    }
-
     .room-stage {
         position: relative;
         max-inline-size: none;
@@ -291,8 +224,7 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
 
     @media (pointer: coarse) {
         .room-back-link,
-        .room-action-link,
-        .room-time-btn {
+        .room-action-link {
             min-block-size: 2.75rem;
             min-inline-size: 2.75rem;
             justify-content: center;

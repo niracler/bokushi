@@ -1,3 +1,5 @@
+import { initTheme, onThemeChange, type ThemeName } from "./theme";
+
 interface HassEntityState {
     entity_id: string;
     state: string;
@@ -28,10 +30,8 @@ interface HakoniwaCardElement extends HTMLElement {
     };
 }
 
-type TimePreset = "day" | "golden" | "night";
-
-const TIME_PRESETS: Record<
-    TimePreset,
+const THEME_PRESETS: Record<
+    ThemeName,
     {
         sun: { state: string; elevation: number; azimuth: number };
         livingLux: string;
@@ -39,25 +39,59 @@ const TIME_PRESETS: Record<
         lampsOn: boolean;
     }
 > = {
-    day: {
+    light: {
         sun: { state: "above_horizon", elevation: 42, azimuth: 152 },
         livingLux: "strong",
         bedroomLux: "28",
         lampsOn: false,
     },
-    golden: {
-        sun: { state: "above_horizon", elevation: 9, azimuth: 256 },
-        livingLux: "weak",
-        bedroomLux: "9",
-        lampsOn: true,
-    },
-    night: {
+    dark: {
         sun: { state: "below_horizon", elevation: -22, azimuth: 320 },
         livingLux: "weak",
         bedroomLux: "0",
         lampsOn: true,
     },
 };
+
+const AMBIENT_LAMP_IDS = ["light.table_lamp", "light.entry_lamp", "light.bedroom_donut"] as const;
+
+function applyThemePreset(
+    states: Record<string, HassEntityState>,
+    theme: ThemeName,
+): Record<string, HassEntityState> {
+    const preset = THEME_PRESETS[theme];
+    const nextStates: Record<string, HassEntityState> = {
+        ...states,
+        "sun.sun": {
+            entity_id: "sun.sun",
+            state: preset.sun.state,
+            attributes: {
+                elevation: preset.sun.elevation,
+                azimuth: preset.sun.azimuth,
+            },
+        },
+        "sensor.living_illuminance": {
+            ...states["sensor.living_illuminance"],
+            state: preset.livingLux,
+        },
+        "sensor.bedroom_illuminance": {
+            ...states["sensor.bedroom_illuminance"],
+            state: preset.bedroomLux,
+        },
+    };
+
+    for (const lampId of AMBIENT_LAMP_IDS) {
+        const lamp = nextStates[lampId];
+        if (lamp) {
+            nextStates[lampId] = {
+                ...lamp,
+                state: preset.lampsOn ? "on" : "off",
+            };
+        }
+    }
+
+    return nextStates;
+}
 
 function applySandboxService(
     states: Record<string, HassEntityState>,
@@ -186,56 +220,19 @@ async function initRoomSandbox(): Promise<void> {
             model: resolvedModel,
         },
     });
-    pushHass();
 
-    const timeGroup = document.getElementById("room-time-switch");
-    if (timeGroup) {
-        timeGroup.addEventListener("click", (ev) => {
-            const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-time]");
-            const presetKey = btn?.dataset.time as TimePreset | undefined;
-            if (!btn || !presetKey || !(presetKey in TIME_PRESETS)) return;
+    let appliedTheme: ThemeName | null = null;
+    const syncTheme = (theme: ThemeName): void => {
+        if (theme === appliedTheme) return;
+        appliedTheme = theme;
+        states = applyThemePreset(states, theme);
+        pushHass();
+    };
 
-            const preset = TIME_PRESETS[presetKey];
-            const nextStates: Record<string, HassEntityState> = {
-                ...states,
-                "sun.sun": {
-                    entity_id: "sun.sun",
-                    state: preset.sun.state,
-                    attributes: {
-                        elevation: preset.sun.elevation,
-                        azimuth: preset.sun.azimuth,
-                    },
-                },
-                "sensor.living_illuminance": {
-                    ...states["sensor.living_illuminance"],
-                    state: preset.livingLux,
-                },
-                "sensor.bedroom_illuminance": {
-                    ...states["sensor.bedroom_illuminance"],
-                    state: preset.bedroomLux,
-                },
-            };
-
-            for (const lampId of ["light.table_lamp", "light.entry_lamp", "light.bedroom_donut"]) {
-                const lamp = nextStates[lampId];
-                if (lamp) {
-                    nextStates[lampId] = {
-                        ...lamp,
-                        state: preset.lampsOn ? "on" : "off",
-                    };
-                }
-            }
-
-            states = nextStates;
-            pushHass();
-
-            for (const item of timeGroup.querySelectorAll<HTMLButtonElement>("button[data-time]")) {
-                const active = item.dataset.time === presetKey;
-                item.classList.toggle("is-active", active);
-                item.setAttribute("aria-pressed", String(active));
-            }
-        });
-    }
+    initTheme();
+    onThemeChange((state) => {
+        syncTheme(state.theme);
+    });
 }
 
 void initRoomSandbox();
