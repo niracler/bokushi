@@ -191,10 +191,16 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
         background: #f7f4ee;
         --_card-height: 100%;
         --hakoniwa-brand: var(--color-accent);
+        --hakoniwa-night-bg: #f7f4ee;
+        --hakoniwa-night-ink-muted: #5e554a;
     }
 
     :global(html[data-theme="dark"]) .room-stage hakoniwa-card {
         background: #26221e;
+        --hakoniwa-bg: #26221e;
+        --hakoniwa-ink-muted: #d2c9bb;
+        --hakoniwa-night-bg: #26221e;
+        --hakoniwa-night-ink-muted: #d2c9bb;
         --hakoniwa-night-brand: var(--color-accent);
     }
 

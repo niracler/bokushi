@@ -190,21 +190,30 @@ async function initRoomSandbox(): Promise<void> {
     const baseUrl = (card.dataset.baseUrl ?? "").replace(/\/$/, "");
     if (!configUrl) return;
 
-    const response = await fetch(configUrl, { cache: "no-cache" });
+    const initialTheme = initTheme().theme;
+    let appliedTheme: ThemeName = initialTheme;
+    let configuredTheme: ThemeName = initialTheme;
+    let isReady = false;
+
+    const definedPromise = customElements.whenDefined("hakoniwa-card").then(() => {
+        if (!card.hass) {
+            card.hass = {
+                states: {},
+                themes: { darkMode: appliedTheme === "dark" },
+                async callService() {},
+            };
+        }
+    });
+
+    const [response] = await Promise.all([fetch(configUrl, { cache: "no-cache" }), definedPromise]);
     if (!response.ok) {
         throw new Error(`Failed to load room sandbox config (${response.status})`);
     }
     const bundle = (await response.json()) as RoomSandboxBundle;
 
-    await customElements.whenDefined("hakoniwa-card");
-
-    const initialTheme = initTheme().theme;
-    let appliedTheme: ThemeName = initialTheme;
-    let configuredTheme: ThemeName = initialTheme;
-    let isReady = false;
     let states: Record<string, HassEntityState> = applyThemePreset(
         { ...bundle.states },
-        initialTheme,
+        appliedTheme,
     );
 
     const pushHass = (): void => {
@@ -248,7 +257,7 @@ async function initRoomSandbox(): Promise<void> {
         }
     });
 
-    applyCardThemeMode(initialTheme);
+    applyCardThemeMode(appliedTheme);
     pushHass();
 
     onThemeChange((state) => {
