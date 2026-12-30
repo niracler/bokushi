@@ -197,7 +197,14 @@ async function initRoomSandbox(): Promise<void> {
 
     await customElements.whenDefined("hakoniwa-card");
 
-    let states: Record<string, HassEntityState> = { ...bundle.states };
+    const initialTheme = initTheme().theme;
+    let appliedTheme: ThemeName = initialTheme;
+    let configuredTheme: ThemeName = initialTheme;
+    let isReady = false;
+    let states: Record<string, HassEntityState> = applyThemePreset(
+        { ...bundle.states },
+        initialTheme,
+    );
 
     const pushHass = (): void => {
         card.hass = {
@@ -213,25 +220,43 @@ async function initRoomSandbox(): Promise<void> {
         ? `${baseUrl}${bundle.card.diorama.model}`
         : bundle.card.diorama.model;
 
-    card.setConfig({
+    const baseCardConfig = {
         ...bundle.card,
         diorama: {
             ...bundle.card.diorama,
             model: resolvedModel,
         },
-    });
-
-    let appliedTheme: ThemeName | null = null;
-    const syncTheme = (theme: ThemeName): void => {
-        if (theme === appliedTheme) return;
-        appliedTheme = theme;
-        states = applyThemePreset(states, theme);
-        pushHass();
     };
 
-    initTheme();
+    const themeToCardMode = (theme: ThemeName): "day" | "night" =>
+        theme === "dark" ? "night" : "day";
+
+    const applyCardThemeMode = (theme: ThemeName): void => {
+        configuredTheme = theme;
+        card.setConfig({
+            ...baseCardConfig,
+            theme_mode: themeToCardMode(theme),
+        });
+    };
+
+    card.addEventListener("hakoniwa-ready", () => {
+        isReady = true;
+        if (appliedTheme !== configuredTheme) {
+            applyCardThemeMode(appliedTheme);
+        }
+    });
+
+    applyCardThemeMode(initialTheme);
+    pushHass();
+
     onThemeChange((state) => {
-        syncTheme(state.theme);
+        if (state.theme === appliedTheme) return;
+        appliedTheme = state.theme;
+        states = applyThemePreset(states, state.theme);
+        if (isReady) {
+            applyCardThemeMode(state.theme);
+        }
+        pushHass();
     });
 }
 
