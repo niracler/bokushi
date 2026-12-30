@@ -1,5 +1,10 @@
 # Repository Guidelines
 
+## Engineering Principles
+
+- **Standards and libraries over custom code**: Before implementing a feature, protocol, parser, UI primitive, or build/sync workflow, check Web platform standards (HTML/CSS/DOM APIs, Web Components `<slot>`, standard HTTP caching, OAuth/OIDC) and maintained ecosystem libraries (Astro integrations, `arctic`, `sanitize-html`, `cheerio`, `remark`/`rehype`, Biome, Playwright, official embeds) first. Write thin glue only for repo-specific context; delegate generic capabilities to the platform or established packages.
+- **Keep third-party boundaries clean**: Integrate external components and services (e.g. `hakoniwa-card`, Spotify Embed, Cloudflare Workers Assets) through their documented contracts, release pipelines, and public slots/CSS tokens instead of patching internals, scraping private markup, or fabricating mock protocols.
+
 ## Project Structure & Module Organization
 
 - `src/pages/` stores routes; `src/layouts/` shares shells; `src/components/` holds reusable UI (Header, Footer, BaseHead, CommentSection).
