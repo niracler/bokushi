@@ -10,7 +10,7 @@ if (typeof nodeModule.registerHooks === "function") {
     nodeModule.register("./extensionless-typescript-loader.mjs", import.meta.url);
 }
 
-const { WORKS } = await import("../src/data/works.ts");
+const { getWorkPreviewPath, WORKS } = await import("../src/data/works.ts");
 
 const EXPECTED_IDS = [
     "home-3d",
@@ -113,4 +113,11 @@ test("works preview assets match entries 1-to-1 with no orphaned files", () => {
         assert.ok(stat.isFile(), `${entry.id} preview path must be a file`);
         assert.ok(stat.size > 0, `${entry.id} preview file must be non-empty`);
     }
+
+    const home3d = WORKS.find((entry) => entry.id === "home-3d");
+    assert.ok(home3d?.previewVersion, "home-3d preview should carry a cache-busting version");
+    assert.equal(
+        getWorkPreviewPath(home3d),
+        `/images/works/home-3d.webp?v=${home3d.previewVersion}`,
+    );
 });

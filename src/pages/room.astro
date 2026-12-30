@@ -1,5 +1,6 @@
 ---
 import BaseHead from "../components/BaseHead.astro";
+import { ROOM_PREVIEW_PATH } from "../data/works";
 import { getLocale, t } from "../i18n/ui";
 
 export const prerender = true;
@@ -10,10 +11,10 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 
 const pageTitle = "Niracler 的小窝";
 const pageDescription =
-    "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭与好物博物志，支持桌面与移动端旋转浏览、单品点评与本地灯光沙盒试玩。";
-const previewImage = resolveAsset("/images/works/home-3d.webp");
+    "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭，支持桌面与移动端旋转浏览、物件互动与本地灯光沙盒试玩。";
+const previewImage = resolveAsset(ROOM_PREVIEW_PATH);
 const hakoniwaScriptUrl = resolveAsset("/room-embed/assets/hakoniwa-card-308761b2.min.js");
-const roomConfigUrl = resolveAsset("/room-embed/room.json");
+const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
 ---
 
 <!doctype html>

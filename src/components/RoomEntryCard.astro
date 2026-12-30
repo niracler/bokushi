@@ -1,8 +1,10 @@
 ---
+import { ROOM_PREVIEW_PATH } from "../data/works";
+
 const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 const roomHref = resolveAsset("/room");
-const previewSrc = resolveAsset("/images/works/home-3d.webp");
+const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
 ---
 
 <aside class="room-entry-wrap" aria-label="Niracler 的小窝入口">
@@ -30,7 +32,7 @@ const previewSrc = resolveAsset("/images/works/home-3d.webp");
                 </h2>
                 <span class="room-entry-indicator" aria-hidden="true">→</span>
             </div>
-            <p class="room-entry-desc">把好物清单摆进了 22.8 ㎡ 的 3D 房间，按空间逛逛。</p>
+            <p class="room-entry-desc">把 22.8 ㎡ 的一室一厅做成了 3D 箱庭，进来逛逛。</p>
         </div>
     </div>
 </aside>

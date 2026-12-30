@@ -102,6 +102,13 @@ test("every non-/* Cache-Control rule detaches inherited Cache-Control with '! C
         xmlDirectives.includes("Cache-Control: public, max-age=86400, must-revalidate"),
         "/*.xml must set 1-day Cache-Control",
     );
+
+    const roomConfigDirectives = byPattern.get("/room-embed/room.json");
+    assert.ok(roomConfigDirectives, "Missing header rule for /room-embed/room.json");
+    assert.ok(
+        roomConfigDirectives.includes("Cache-Control: public, max-age=0, must-revalidate"),
+        "/room-embed/room.json must always revalidate so model hash updates take effect immediately",
+    );
 });
 
 test("wrangler.toml drops trailing slashes on static assets to match Astro config", () => {
