@@ -48,7 +48,20 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
         <header class="room-topbar">
             <nav class="room-topbar-nav" aria-label="小窝页面导航">
                 <a href={resolveAsset("/")} class="room-back-link focus-accent">
-                    <span aria-hidden="true">←</span>
+                    <svg
+                        class="room-back-icon"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 14 14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M8.75 3.25 5 7l3.75 3.75"></path>
+                    </svg>
                     <span class="room-label-full">{t(locale, "site.title")}</span>
                     <span class="room-label-short">博客</span>
                 </a>
@@ -89,13 +102,13 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 
             <noscript>
                 <div class="room-noscript">
-                    <div class="surface-card room-noscript-card">
+                    <div class="surface-card surface-card--flat room-noscript-card">
                         <h2>需要启用 JavaScript</h2>
                         <p>
                             当前浏览器未启用 JavaScript，无法加载交互式 3D 小窝；你可以先阅读文字版好物清单。
                         </p>
                         <a href={resolveAsset("/plrom")} class="underline-link focus-accent">
-                            前往心头好清单 →
+                            前往心头好清单
                         </a>
                     </div>
                 </div>
@@ -103,26 +116,24 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
         </main>
 
         <footer class="room-credit" aria-label="灵感与致谢">
-            <span>灵感来自</span>
-            <a
-                href="https://www.pseudoyu.com/house"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="room-credit-link focus-accent"
-            >
-                pseudoyu<span aria-hidden="true"> ↗</span>
-                <span class="sr-only">（pseudoyu.com/house，在新标签页打开）</span>
-            </a>
-            <span class="room-credit-sep" aria-hidden="true">·</span>
-            <a
-                href="https://heyanpo.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="room-credit-link focus-accent"
-            >
-                heyanpo<span aria-hidden="true"> ↗</span>
-                <span class="sr-only">（heyanpo.com，在新标签页打开）</span>
-            </a>
+            <p class="room-credit-text">
+                灵感源自{" "}
+                <a
+                    href="https://www.pseudoyu.com/house"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="room-credit-link focus-accent"
+                    >pseudoyu 的小屋<span class="sr-only">（在新标签页打开）</span></a
+                >{" "}
+                与{" "}
+                <a
+                    href="https://heyanpo.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="room-credit-link focus-accent"
+                    >heyanpo<span class="sr-only">（在新标签页打开）</span></a
+                >
+            </p>
         </footer>
 
         <script
@@ -186,7 +197,7 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     .room-action-link {
         display: inline-flex;
         align-items: center;
-        gap: var(--space-1);
+        gap: 0.25rem;
         min-block-size: 2rem;
         padding-inline: var(--space-2);
         border-radius: var(--radius-sm);
@@ -202,9 +213,20 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     }
 
     .room-back-link {
-        padding-inline-start: 0;
+        padding-inline-start: 0.125rem;
         color: var(--color-text-primary);
         font-weight: 600;
+    }
+
+    .room-back-icon {
+        flex-shrink: 0;
+        opacity: 0.72;
+        transition: opacity var(--transition-base);
+    }
+
+    .room-back-link:hover .room-back-icon,
+    .room-back-link:focus-visible .room-back-icon {
+        opacity: 1;
     }
 
     .room-label-short {
@@ -350,37 +372,33 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 
     .room-credit {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: 0.25rem 0.35rem;
-        padding-block: 0.25rem max(0.375rem, env(safe-area-inset-bottom, 0px));
+        padding-block: 0.375rem max(0.5rem, env(safe-area-inset-bottom, 0px));
         padding-inline: max(var(--space-4), env(safe-area-inset-left, 0px))
             max(var(--space-4), env(safe-area-inset-right, 0px));
-        font-size: var(--font-size-xs);
-        line-height: var(--line-height-compact);
-        color: #5e554a;
         background: transparent;
     }
 
-    :global(html[data-theme="dark"]) .room-credit {
-        color: #d2c9bb;
+    .room-credit-text {
+        margin: 0;
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-compact);
+        color: #5e554a;
+        text-align: center;
     }
 
-    .room-credit-sep {
-        opacity: 0.65;
-        user-select: none;
+    :global(html[data-theme="dark"]) .room-credit-text {
+        color: #c8bfb1;
     }
 
     .room-credit-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.15rem;
         color: #1f1b16;
         font-weight: 500;
         text-decoration: underline;
-        text-underline-offset: 3px;
-        text-decoration-color: rgba(31, 27, 22, 0.32);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+        text-decoration-color: rgba(31, 27, 22, 0.22);
         border-radius: var(--radius-xs);
         transition:
             color var(--transition-base),
@@ -395,7 +413,7 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 
     :global(html[data-theme="dark"]) .room-credit-link {
         color: #f3eee6;
-        text-decoration-color: rgba(243, 238, 230, 0.36);
+        text-decoration-color: rgba(243, 238, 230, 0.25);
     }
 
     :global(html[data-theme="dark"]) .room-credit-link:hover,
@@ -406,6 +424,8 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 
     @media (pointer: coarse) {
         .room-credit-link {
+            display: inline-flex;
+            align-items: center;
             min-block-size: 2.75rem;
             padding-inline: 0.25rem;
         }

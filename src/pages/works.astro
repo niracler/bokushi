@@ -1,11 +1,24 @@
 ---
-import { getWorkPreviewPath, WORKS } from "../data/works";
+import { getWorkPreviewPath, WORKS, type WorkCredit } from "../data/works";
 import Page from "../layouts/Page.astro";
 
 export const prerender = true;
 
 const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 const resolveAsset = (path: string): string => `${baseUrl}${path}`;
+
+const [featuredWork, ...catalogWorks] = WORKS;
+const featuredIsExternal = featuredWork ? /^https?:\/\//.test(featuredWork.url) : false;
+const featuredHref = featuredWork
+    ? featuredIsExternal
+        ? featuredWork.url
+        : resolveAsset(featuredWork.url)
+    : "";
+
+const creditSeparator = (credits: readonly WorkCredit[], index: number): string => {
+    if (index === 0) return "";
+    return index === credits.length - 1 ? " 与 " : "、";
+};
 ---
 
 <Page
@@ -17,117 +30,154 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 >
     <div class="works-portal">
         <header class="works-hero">
-            <span class="eyebrow">WORKS &amp; PORTAL</span>
             <h1 class="works-title">作品与传送门</h1>
             <p class="works-intro">散落在 Cloudflare 上的独立站点、互动工具与技术分享。</p>
         </header>
 
+        {
+            featuredWork && (
+                <section aria-labelledby="featured-work-heading" class="works-featured">
+                    <article class="work-lead" data-work-id={featuredWork.id}>
+                        <img
+                            src={resolveAsset(getWorkPreviewPath(featuredWork))}
+                            alt={featuredWork.previewAlt}
+                            width="1200"
+                            height="750"
+                            loading="eager"
+                            fetchpriority="high"
+                            decoding="async"
+                            data-lightbox-skip
+                            class="work-lead-media"
+                        />
+
+                        <h2 id="featured-work-heading" class="work-lead-title">
+                            <a
+                                href={featuredHref}
+                                target={featuredIsExternal ? "_blank" : undefined}
+                                rel={featuredIsExternal ? "noopener noreferrer" : undefined}
+                                class="work-card-link focus-accent"
+                                >{featuredWork.title}{
+                                    featuredIsExternal && (
+                                        <span class="sr-only">（在新标签页打开）</span>
+                                    )
+                                }</a
+                            >
+                        </h2>
+
+                        <p class="work-lead-desc">{featuredWork.description}</p>
+
+                        <footer class="work-lead-footer">
+                            <div class="work-lead-actions">
+                                <span class="work-lead-cta" aria-hidden="true">进入小窝</span>
+                                {featuredWork.repoUrl && (
+                                    <a
+                                        href={featuredWork.repoUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="work-inline-link focus-accent"
+                                        >查看源码<span class="sr-only">
+                                            （GitHub 仓库，在新标签页打开）
+                                        </span></a
+                                    >
+                                )}
+                            </div>
+                            {featuredWork.credits && featuredWork.credits.length > 0 && (
+                                <p class="work-lead-credits">
+                                    灵感源自{" "}
+                                    {featuredWork.credits.map((credit, creditIdx) => (
+                                        <>
+                                            {creditSeparator(featuredWork.credits!, creditIdx)}
+                                            <a
+                                                href={credit.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="work-credit-link focus-accent"
+                                                >{credit.label}<span class="sr-only">
+                                                    （在新标签页打开）
+                                                </span></a
+                                            >
+                                        </>
+                                    ))}
+                                </p>
+                            )}
+                        </footer>
+                    </article>
+                </section>
+            )
+        }
+
         <section aria-labelledby="works-gallery-heading" class="works-gallery">
-            <h2 id="works-gallery-heading" class="sr-only">独立站点与技术分享</h2>
+            <h2 id="works-gallery-heading" class="sr-only">其他独立站点与技术分享</h2>
             <div class="works-grid">
                 {
-                    WORKS.map((entry, index) => {
+                    catalogWorks.map((entry, index) => {
                         const isPriority = index < 2;
                         const isExternal = /^https?:\/\//.test(entry.url);
                         const cardHref = isExternal ? entry.url : resolveAsset(entry.url);
                         return (
-                            <article
-                                class="surface-card surface-card--hover-border works-card"
-                                data-work-id={entry.id}
-                            >
-                                <div class="works-card-media">
-                                    <div class="works-card-frame">
-                                        <img
-                                            src={resolveAsset(getWorkPreviewPath(entry))}
-                                            alt={entry.previewAlt}
-                                            width="1200"
-                                            height="750"
-                                            loading={isPriority ? "eager" : "lazy"}
-                                            fetchpriority={isPriority ? "high" : undefined}
-                                            decoding="async"
-                                            data-lightbox-skip
-                                            class="works-card-image"
-                                        />
-                                    </div>
-                                </div>
+                            <article class="work-item" data-work-id={entry.id}>
+                                <img
+                                    src={resolveAsset(getWorkPreviewPath(entry))}
+                                    alt={entry.previewAlt}
+                                    width="1200"
+                                    height="750"
+                                    loading={isPriority ? "eager" : "lazy"}
+                                    decoding="async"
+                                    data-lightbox-skip
+                                    class="work-item-media"
+                                />
 
-                                <div class="works-card-body">
-                                    <div class="works-card-head">
-                                        <h3 class="works-card-title">
-                                            <a
-                                                href={cardHref}
-                                                target={isExternal ? "_blank" : undefined}
-                                                rel={
-                                                    isExternal ? "noopener noreferrer" : undefined
-                                                }
-                                                class="works-card-link focus-accent"
-                                            >
-                                                <span>{entry.title}</span>
-                                                {isExternal && (
-                                                    <span class="sr-only">
-                                                        （站外链接，在新标签页打开）
-                                                    </span>
-                                                )}
-                                            </a>
-                                        </h3>
-                                        <span class="works-card-indicator" aria-hidden="true">
-                                            {isExternal ? "↗" : "→"}
+                                <h3 class="work-item-title">
+                                    <a
+                                        href={cardHref}
+                                        target={isExternal ? "_blank" : undefined}
+                                        rel={isExternal ? "noopener noreferrer" : undefined}
+                                        class="work-card-link focus-accent"
+                                        >{entry.title}{
+                                            isExternal && (
+                                                <span class="sr-only">（在新标签页打开）</span>
+                                            )
+                                        }</a
+                                    >
+                                </h3>
+
+                                <p class="work-item-desc">{entry.description}</p>
+
+                                <footer class="work-item-meta">
+                                    <span class="work-item-host" title={entry.host}>
+                                        {entry.host}
+                                    </span>
+                                    {entry.credits && entry.credits.length > 0 && (
+                                        <span class="work-item-credits">
+                                            灵感源自{" "}
+                                            {entry.credits.map((credit, creditIdx) => (
+                                                <>
+                                                    {creditSeparator(entry.credits!, creditIdx)}
+                                                    <a
+                                                        href={credit.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        class="work-credit-link focus-accent"
+                                                        >{credit.label}<span class="sr-only">
+                                                            （在新标签页打开）
+                                                        </span></a
+                                                    >
+                                                </>
+                                            ))}
                                         </span>
-                                    </div>
-
-                                    <p class="works-card-desc">{entry.description}</p>
-
-                                    <div class="works-card-meta">
-                                        <span class="works-host" title={entry.host}>
-                                            {entry.host}
-                                        </span>
-                                        <div class="works-card-links">
-                                            {entry.credits && entry.credits.length > 0 && (
-                                                <span class="works-credits">
-                                                    <span>灵感致谢</span>
-                                                    {entry.credits.map((credit, creditIdx) => (
-                                                        <>
-                                                            {creditIdx > 0 && (
-                                                                <span
-                                                                    class="works-credit-sep"
-                                                                    aria-hidden="true"
-                                                                >
-                                                                    ·
-                                                                </span>
-                                                            )}
-                                                            <a
-                                                                href={credit.url}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                class="works-credit-link underline-link focus-accent"
-                                                            >
-                                                                <span>{credit.label}</span>
-                                                                <span aria-hidden="true">↗</span>
-                                                                <span class="sr-only">
-                                                                    （灵感致谢链接，在新标签页打开）
-                                                                </span>
-                                                            </a>
-                                                        </>
-                                                    ))}
-                                                </span>
-                                            )}
-                                            {entry.repoUrl && (
-                                                <a
-                                                    href={entry.repoUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    class="works-repo-link underline-link focus-accent"
-                                                >
-                                                    <span>源码</span>
-                                                    <span aria-hidden="true">↗</span>
-                                                    <span class="sr-only">
-                                                        （GitHub 仓库，在新标签页打开）
-                                                    </span>
-                                                </a>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
+                                    )}
+                                    {entry.repoUrl && (
+                                        <a
+                                            href={entry.repoUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="work-inline-link work-repo-link focus-accent"
+                                            >源码<span class="sr-only">
+                                                （GitHub 仓库，在新标签页打开）
+                                            </span></a
+                                        >
+                                    )}
+                                </footer>
                             </article>
                         );
                     })
@@ -145,9 +195,9 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 
     .works-hero {
         display: grid;
-        gap: var(--space-3);
-        padding-bottom: var(--space-6);
-        border-bottom: 1px solid var(--color-border-soft);
+        gap: var(--space-2);
+        padding-block-end: var(--space-6);
+        border-block-end: 1px solid var(--color-border-soft);
     }
 
     .works-title {
@@ -155,252 +205,351 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
         font-size: var(--font-size-3xl);
         font-weight: 700;
         line-height: var(--line-height-tight);
-        letter-spacing: -0.01em;
+        letter-spacing: -0.015em;
         color: var(--color-text-primary);
     }
 
     .works-intro {
         margin: 0;
-        max-width: var(--measure);
+        max-inline-size: var(--measure);
         font-size: var(--font-size-base);
         line-height: var(--line-height-base);
         color: var(--color-text-secondary);
     }
 
-    .works-gallery {
+    /* Lead Exhibition Spread */
+    .work-lead {
         position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+        align-content: start;
+        border-radius: var(--radius-md);
+    }
+
+    .work-lead-media {
+        display: block;
+        inline-size: 100%;
+        block-size: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        object-position: center;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--color-border);
+        box-shadow: none;
+        background: var(--color-bg-muted);
+        cursor: inherit;
+        transition: border-color var(--transition-base);
+    }
+
+    :global(html[data-theme="dark"]) .work-lead-media,
+    :global(html[data-theme="dark"]) .work-item-media {
+        filter: brightness(0.95) contrast(1.02);
+    }
+
+    .work-lead-title {
+        position: static;
+        display: block;
+        margin: var(--space-2) 0 0;
+        font-size: var(--font-size-xl);
+        font-weight: 700;
+        line-height: var(--line-height-tight);
+        letter-spacing: -0.01em;
+        color: var(--color-text-primary);
+        text-wrap: balance;
+    }
+
+    .work-lead-desc {
+        margin: 0;
+        max-inline-size: 46ch;
+        font-size: var(--font-size-base);
+        line-height: var(--line-height-relaxed);
+        color: var(--color-text-secondary);
+        text-wrap: pretty;
+    }
+
+    .work-lead-footer {
+        display: grid;
+        gap: var(--space-3);
+        margin-block-start: var(--space-2);
+    }
+
+    .work-lead-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-4);
+    }
+
+    .work-lead-cta {
+        font-size: var(--font-size-sm);
+        font-weight: 600;
+        line-height: var(--line-height-compact);
+        color: var(--color-accent-dark);
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+        text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
+        transition:
+            color var(--transition-base),
+            text-decoration-color var(--transition-base);
+    }
+
+    :global(html[data-theme="dark"]) .work-lead-cta {
+        color: var(--color-accent);
+    }
+
+    .work-lead-credits {
+        margin: 0;
+        padding-block-start: var(--space-3);
+        border-block-start: 1px solid var(--color-border-soft);
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-compact);
+        color: var(--color-text-muted);
+    }
+
+    @media (min-width: 768px) {
+        .work-lead:has(> img) {
+            grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+            grid-template-rows: 1fr auto auto auto 1fr;
+            column-gap: var(--space-8);
+            row-gap: var(--space-3);
+            align-items: start;
+        }
+
+        .work-lead:has(> img) > .work-lead-media {
+            grid-column: 1;
+            grid-row: 1 / -1;
+        }
+
+        .work-lead:has(> img) > .work-lead-title {
+            grid-column: 2;
+            grid-row: 2;
+            margin-block-start: 0;
+        }
+
+        .work-lead:has(> img) > .work-lead-desc {
+            grid-column: 2;
+            grid-row: 3;
+        }
+
+        .work-lead:has(> img) > .work-lead-footer {
+            grid-column: 2;
+            grid-row: 4;
+        }
+    }
+
+    /* Specimen Catalog Grid */
+    .works-gallery {
+        padding-block-start: var(--space-8);
+        border-block-start: 1px solid var(--color-border-soft);
     }
 
     .works-grid {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-6);
+        column-gap: var(--space-8);
+        row-gap: var(--space-8);
+    }
+
+    .work-item {
+        position: relative;
+        display: grid;
+        grid-template-rows: auto auto 1fr auto;
+        row-gap: var(--space-2);
+        min-inline-size: 0;
+        border-radius: var(--radius-md);
     }
 
     @media (min-width: 720px) {
         .works-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            row-gap: var(--space-2);
+        }
+
+        .work-item {
+            grid-row: span 4;
+            grid-template-rows: subgrid;
+            padding-block-end: var(--space-8);
+        }
+
+        .work-item:nth-last-child(-n + 2) {
+            padding-block-end: 0;
         }
     }
 
-    .works-card {
-        position: relative;
-        isolation: isolate;
-        display: flex;
-        flex-direction: column;
-        padding: 0;
-        overflow: hidden;
-        min-width: 0;
-        border: 1px solid var(--color-border);
-        box-shadow: var(--shadow-soft);
-    }
-
-    .works-card:hover {
-        border-color: color-mix(in srgb, var(--color-accent) 65%, var(--color-border));
-        box-shadow: var(--shadow-soft);
-    }
-
-    .works-card:has(.works-card-link:focus-visible) {
-        border-color: var(--color-accent);
-        outline: 2px solid var(--color-accent-soft);
-        outline-offset: 2px;
-    }
-
-    .works-card-media {
-        padding: var(--space-3);
-        background: color-mix(in srgb, var(--color-bg-muted) 62%, var(--color-border) 38%);
-        border-bottom: 1px solid var(--color-border-soft);
-    }
-
-    :global(html[data-theme="dark"]) .works-card-media {
-        background: color-mix(in srgb, var(--color-bg-muted) 68%, var(--color-border) 32%);
-    }
-
-    @media (min-width: 720px) {
-        .works-card-media {
-            padding: var(--space-4);
-        }
-    }
-
-    .works-card-frame {
-        aspect-ratio: 16 / 10;
-        width: 100%;
-        overflow: hidden;
-        border-radius: var(--radius-md);
-        border: 1px solid color-mix(in srgb, var(--color-text-primary) 14%, transparent);
-        box-shadow: var(--shadow-soft);
-        background: var(--color-bg-surface);
-    }
-
-    :global(html[data-theme="dark"]) .works-card-frame {
-        border-color: color-mix(in srgb, var(--color-border) 78%, var(--color-text-primary) 22%);
-    }
-
-    .works-card-image {
+    .work-item-media {
         display: block;
-        width: 100%;
-        height: 100%;
+        inline-size: 100%;
+        block-size: auto;
+        aspect-ratio: 16 / 10;
         object-fit: cover;
         object-position: top center;
-        border-radius: 0;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--color-border);
         box-shadow: none;
-        background: transparent;
+        background: var(--color-bg-muted);
         cursor: inherit;
+        transition: border-color var(--transition-base);
     }
 
-    :global(html[data-theme="dark"]) .works-card-image {
-        filter: brightness(0.93) contrast(1.02);
-    }
-
-    .works-card-body {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        gap: var(--space-3);
-        padding: var(--space-5);
-        min-width: 0;
-    }
-
-    .works-card-head {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: var(--space-3);
-        min-width: 0;
-    }
-
-    .works-card-title {
+    .work-item-title {
         position: static;
         display: block;
-        margin: 0;
-        min-width: 0;
+        margin: var(--space-2) 0 0;
+        min-inline-size: 0;
         font-size: var(--font-size-lg);
         font-weight: 700;
         line-height: var(--line-height-tight);
         letter-spacing: -0.01em;
+        color: var(--color-text-primary);
         text-wrap: balance;
     }
 
-    .works-card-link {
-        color: var(--color-text-primary);
-        text-decoration: none;
-        transition: color var(--transition-base);
-    }
-
-    .works-card-link::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        border-radius: var(--radius-lg);
-    }
-
-    .works-card:hover .works-card-link,
-    .works-card-link:hover {
-        color: var(--color-accent-dark);
-    }
-
-    :global(html[data-theme="dark"]) .works-card:hover .works-card-link,
-    :global(html[data-theme="dark"]) .works-card-link:hover {
-        color: var(--color-accent);
-    }
-
-    .works-card-link:focus-visible {
-        outline: none;
-    }
-
-    .works-card-indicator {
-        flex-shrink: 0;
-        margin-top: 0.125rem;
-        font-size: var(--font-size-base);
-        line-height: 1;
-        color: var(--color-text-muted);
-        transition: color var(--transition-base);
-    }
-
-    .works-card:hover .works-card-indicator,
-    .works-card:has(.works-card-link:focus-visible) .works-card-indicator {
-        color: var(--color-accent-dark);
-    }
-
-    :global(html[data-theme="dark"]) .works-card:hover .works-card-indicator,
-    :global(html[data-theme="dark"])
-        .works-card:has(.works-card-link:focus-visible)
-        .works-card-indicator {
-        color: var(--color-accent);
-    }
-
-    .works-card-desc {
+    .work-item-desc {
         margin: 0;
         font-size: var(--font-size-sm);
         line-height: var(--line-height-relaxed);
         color: var(--color-text-secondary);
+        text-wrap: pretty;
     }
 
-    .works-card-meta {
-        margin-top: auto;
-        padding-top: var(--space-3);
-        border-top: 1px solid var(--color-border-soft);
+    .work-item-meta {
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
+        align-items: baseline;
         justify-content: space-between;
-        gap: var(--space-2) var(--space-3);
-        min-width: 0;
+        gap: var(--space-1) var(--space-4);
+        margin-block-start: var(--space-1);
+        min-inline-size: 0;
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-compact);
+        color: var(--color-text-muted);
     }
 
-    .works-host {
-        min-width: 0;
+    .work-item-host {
+        min-inline-size: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-family:
-            "Fira Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-        font-size: var(--font-size-xs);
-        line-height: var(--line-height-compact);
         color: var(--color-text-muted);
     }
 
-    .works-card-links {
-        position: relative;
-        z-index: 2;
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2) var(--space-3);
-        margin-inline-start: auto;
-    }
-
-    .works-credits {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-        font-size: var(--font-size-xs);
-        line-height: var(--line-height-compact);
+    .work-item-credits {
         color: var(--color-text-muted);
     }
 
-    .works-credit-sep {
-        opacity: 0.65;
-        user-select: none;
-    }
-
-    .works-credit-link,
-    .works-repo-link {
-        flex-shrink: 0;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.15rem;
-        font-size: var(--font-size-xs);
-        font-weight: 600;
-        line-height: var(--line-height-compact);
-        color: var(--color-link);
-        white-space: nowrap;
+    /* Stretched Primary Link + Elevated Secondary Controls */
+    .work-card-link {
+        color: inherit;
+        text-decoration: none;
         transition: color var(--transition-base);
     }
 
-    .works-credit-link:hover,
-    .works-repo-link:hover {
-        color: var(--color-link-hover);
+    .work-card-link::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-md);
+    }
+
+    .work-card-link:focus-visible {
+        outline: none;
+    }
+
+    .work-lead:has(a.work-card-link) a:not(.work-card-link),
+    .work-item:has(a.work-card-link) a:not(.work-card-link) {
+        position: relative;
+        z-index: 1;
+    }
+
+    .work-lead:has(a.work-card-link:hover) .work-lead-media,
+    .work-lead:has(a.work-card-link:focus-visible) .work-lead-media,
+    .work-item:has(a.work-card-link:hover) .work-item-media,
+    .work-item:has(a.work-card-link:focus-visible) .work-item-media {
+        border-color: var(--color-accent);
+    }
+
+    .work-lead:has(a.work-card-link:hover) .work-lead-title,
+    .work-lead:has(a.work-card-link:focus-visible) .work-lead-title,
+    .work-item:has(a.work-card-link:hover) .work-item-title,
+    .work-item:has(a.work-card-link:focus-visible) .work-item-title {
+        color: var(--color-accent-dark);
+    }
+
+    :global(html[data-theme="dark"]) .work-lead:has(a.work-card-link:hover) .work-lead-title,
+    :global(html[data-theme="dark"]) .work-lead:has(a.work-card-link:focus-visible) .work-lead-title,
+    :global(html[data-theme="dark"]) .work-item:has(a.work-card-link:hover) .work-item-title,
+    :global(html[data-theme="dark"]) .work-item:has(a.work-card-link:focus-visible) .work-item-title {
+        color: var(--color-accent);
+    }
+
+    .work-lead:has(a.work-card-link:hover) .work-lead-cta,
+    .work-lead:has(a.work-card-link:focus-visible) .work-lead-cta {
+        text-decoration-color: currentColor;
+    }
+
+    .work-lead:has(a.work-card-link:focus-visible),
+    .work-item:has(a.work-card-link:focus-visible) {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 6px;
+    }
+
+    .work-inline-link,
+    .work-credit-link {
+        color: var(--color-text-primary);
+        font-weight: 500;
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+        text-decoration-color: color-mix(in srgb, currentColor 24%, transparent);
+        border-radius: var(--radius-xs);
+        transition:
+            color var(--transition-base),
+            text-decoration-color var(--transition-base);
+    }
+
+    .work-inline-link {
+        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary);
+    }
+
+    .work-repo-link {
+        font-size: var(--font-size-xs);
+        margin-inline-start: auto;
+        white-space: nowrap;
+    }
+
+    .work-inline-link:hover,
+    .work-inline-link:focus-visible,
+    .work-credit-link:hover,
+    .work-credit-link:focus-visible {
+        color: var(--color-accent-dark);
+        text-decoration-color: currentColor;
+    }
+
+    :global(html[data-theme="dark"]) .work-inline-link:hover,
+    :global(html[data-theme="dark"]) .work-inline-link:focus-visible,
+    :global(html[data-theme="dark"]) .work-credit-link:hover,
+    :global(html[data-theme="dark"]) .work-credit-link:focus-visible {
+        color: var(--color-accent);
+        text-decoration-color: currentColor;
+    }
+
+    @media (pointer: coarse) {
+        .work-lead-footer {
+            gap: var(--space-1);
+        }
+
+        .work-lead-credits {
+            padding-block-start: var(--space-1);
+        }
+
+        .work-inline-link,
+        .work-credit-link {
+            display: inline-flex;
+            align-items: center;
+            min-block-size: 2.75rem;
+        }
     }
 </style>
