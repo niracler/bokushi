@@ -2,7 +2,6 @@
     "sandbox": true,
     "card": {
         "type": "custom:hakoniwa-card",
-        "title": "Niracler 的小窝",
         "subtitle": "一室一厅 · 22.8 ㎡",
         "height": "100%",
         "default_mode": "3d",
