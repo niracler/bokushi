@@ -166,6 +166,18 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
         color: var(--color-text-primary);
     }
 
+    @media (max-height: 460px) {
+        .room-page {
+            block-size: auto;
+            min-block-size: 100dvh;
+            overflow-y: auto;
+        }
+
+        .room-stage {
+            min-block-size: 22.5rem;
+        }
+    }
+
     :global(html[data-theme="dark"]) .room-page {
         background: #26221e;
     }

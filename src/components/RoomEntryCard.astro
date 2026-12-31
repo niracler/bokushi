@@ -8,7 +8,7 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
 ---
 
 <aside class="room-entry-wrap" aria-label="Niracler 的小窝入口">
-    <article class="room-entry-card">
+    <article class="surface-card surface-card--flat surface-card--compact room-entry-card">
         <img
             src={previewSrc}
             alt="Niracler 的小窝 3D 立体户型预览，展示 22.8 平方米一室一厅的桌搭外设与日常物件"
@@ -58,10 +58,8 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         overflow: hidden;
-        border-radius: var(--radius-md);
         border: 1px solid var(--color-border);
         background: var(--color-bg-muted);
-        transition: border-color var(--transition-base);
     }
 
     .room-entry-image {
