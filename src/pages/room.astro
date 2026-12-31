@@ -47,26 +47,18 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     <body class="room-page">
         <header class="room-topbar">
             <nav class="room-topbar-nav" aria-label="小窝页面导航">
-                <a
-                    href={resolveAsset("/")}
-                    class="room-back-link focus-accent"
-                    aria-label={`返回 ${t(locale, "site.title")}`}
-                >
+                <a href={resolveAsset("/")} class="room-back-link focus-accent">
                     <span aria-hidden="true">←</span>
                     <span class="room-label-full">{t(locale, "site.title")}</span>
-                    <span class="room-label-short" aria-hidden="true">博客</span>
+                    <span class="room-label-short">博客</span>
                 </a>
                 <span class="room-divider" aria-hidden="true">/</span>
                 <h1 class="room-title">小窝</h1>
             </nav>
             <div class="room-topbar-actions">
-                <a
-                    href={resolveAsset("/plrom")}
-                    class="room-action-link focus-accent"
-                    aria-label="心头好清单"
-                >
+                <a href={resolveAsset("/plrom")} class="room-action-link focus-accent">
                     <span class="room-label-full">心头好清单</span>
-                    <span class="room-label-short" aria-hidden="true">好物</span>
+                    <span class="room-label-short">好物</span>
                 </a>
                 <a href={resolveAsset("/works")} class="room-action-link focus-accent">
                     <span>{t(locale, "nav.works")}</span>
@@ -155,7 +147,13 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
         padding-block-start: max(0.125rem, env(safe-area-inset-top, 0px));
         padding-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
         padding-inline-end: max(var(--space-3), env(safe-area-inset-right, 0px));
+        overflow-x: auto;
+        scrollbar-width: none;
         background: transparent;
+    }
+
+    .room-topbar::-webkit-scrollbar {
+        display: none;
     }
 
     .room-topbar-nav {
