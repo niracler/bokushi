@@ -138,22 +138,16 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 
     .room-topbar {
         display: flex;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: var(--space-2);
+        gap: var(--space-1) var(--space-2);
         min-block-size: 2.75rem;
         padding-block: 0.125rem;
         padding-block-start: max(0.125rem, env(safe-area-inset-top, 0px));
         padding-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
         padding-inline-end: max(var(--space-3), env(safe-area-inset-right, 0px));
-        overflow-x: auto;
-        scrollbar-width: none;
         background: transparent;
-    }
-
-    .room-topbar::-webkit-scrollbar {
-        display: none;
     }
 
     .room-topbar-nav {
