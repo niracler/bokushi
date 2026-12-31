@@ -87,29 +87,6 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
                 </div>
             </hakoniwa-card>
 
-            <footer class="room-credit" aria-label="灵感与致谢">
-                <span>灵感来自</span>
-                <a
-                    href="https://www.pseudoyu.com/house"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="room-credit-link focus-accent"
-                >
-                    pseudoyu<span aria-hidden="true"> ↗</span>
-                    <span class="sr-only">（pseudoyu.com/house，在新标签页打开）</span>
-                </a>
-                <span class="room-credit-sep" aria-hidden="true">·</span>
-                <a
-                    href="https://heyanpo.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="room-credit-link focus-accent"
-                >
-                    heyanpo<span aria-hidden="true"> ↗</span>
-                    <span class="sr-only">（heyanpo.com，在新标签页打开）</span>
-                </a>
-            </footer>
-
             <noscript>
                 <div class="room-noscript">
                     <div class="surface-card room-noscript-card">
@@ -124,6 +101,29 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
                 </div>
             </noscript>
         </main>
+
+        <footer class="room-credit" aria-label="灵感与致谢">
+            <span>灵感来自</span>
+            <a
+                href="https://www.pseudoyu.com/house"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="room-credit-link focus-accent"
+            >
+                pseudoyu<span aria-hidden="true"> ↗</span>
+                <span class="sr-only">（pseudoyu.com/house，在新标签页打开）</span>
+            </a>
+            <span class="room-credit-sep" aria-hidden="true">·</span>
+            <a
+                href="https://heyanpo.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="room-credit-link focus-accent"
+            >
+                heyanpo<span aria-hidden="true"> ↗</span>
+                <span class="sr-only">（heyanpo.com，在新标签页打开）</span>
+            </a>
+        </footer>
 
         <script
             id="room-sandbox-config"
@@ -147,7 +147,7 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 
     .room-page {
         display: grid;
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
         block-size: 100dvh;
         min-block-size: 100svh;
         overflow: hidden;
@@ -349,17 +349,18 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     }
 
     .room-credit {
-        position: absolute;
-        inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
-        inset-inline-start: max(1.25rem, env(safe-area-inset-left, 0px));
-        z-index: 1;
-        display: inline-flex;
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.35rem;
+        justify-content: center;
+        gap: 0.25rem 0.35rem;
+        padding-block: 0.25rem max(0.375rem, env(safe-area-inset-bottom, 0px));
+        padding-inline: max(var(--space-4), env(safe-area-inset-left, 0px))
+            max(var(--space-4), env(safe-area-inset-right, 0px));
         font-size: var(--font-size-xs);
         line-height: var(--line-height-compact);
         color: #5e554a;
-        pointer-events: none;
+        background: transparent;
     }
 
     :global(html[data-theme="dark"]) .room-credit {
@@ -372,7 +373,6 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     }
 
     .room-credit-link {
-        pointer-events: auto;
         display: inline-flex;
         align-items: center;
         gap: 0.15rem;
@@ -407,16 +407,11 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     @media (pointer: coarse) {
         .room-credit-link {
             min-block-size: 2.75rem;
-            margin-block: -0.75rem;
             padding-inline: 0.25rem;
         }
-    }
 
-    @media (max-width: 719px) {
         .room-credit {
-            inset-block-start: 2.75rem;
-            inset-block-end: auto;
-            inset-inline-start: max(1rem, env(safe-area-inset-left, 0px));
+            padding-block: 0 max(0.125rem, env(safe-area-inset-bottom, 0px));
         }
     }
 
