@@ -87,6 +87,29 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
                 </div>
             </hakoniwa-card>
 
+            <footer class="room-credit" aria-label="灵感与致谢">
+                <span>灵感来自</span>
+                <a
+                    href="https://www.pseudoyu.com/house"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="room-credit-link focus-accent"
+                >
+                    pseudoyu<span aria-hidden="true"> ↗</span>
+                    <span class="sr-only">（pseudoyu.com/house，在新标签页打开）</span>
+                </a>
+                <span class="room-credit-sep" aria-hidden="true">·</span>
+                <a
+                    href="https://heyanpo.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="room-credit-link focus-accent"
+                >
+                    heyanpo<span aria-hidden="true"> ↗</span>
+                    <span class="sr-only">（heyanpo.com，在新标签页打开）</span>
+                </a>
+            </footer>
+
             <noscript>
                 <div class="room-noscript">
                     <div class="surface-card room-noscript-card">
@@ -323,6 +346,78 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     :global(html[data-theme="dark"]) .room-loading-preview {
         opacity: 0.48;
         filter: blur(10px) brightness(0.45) contrast(1.08) saturate(0.85);
+    }
+
+    .room-credit {
+        position: absolute;
+        inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+        inset-inline-start: max(1.25rem, env(safe-area-inset-left, 0px));
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-compact);
+        color: #5e554a;
+        pointer-events: none;
+    }
+
+    :global(html[data-theme="dark"]) .room-credit {
+        color: #d2c9bb;
+    }
+
+    .room-credit-sep {
+        opacity: 0.65;
+        user-select: none;
+    }
+
+    .room-credit-link {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.15rem;
+        color: #1f1b16;
+        font-weight: 500;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-color: rgba(31, 27, 22, 0.32);
+        border-radius: var(--radius-xs);
+        transition:
+            color var(--transition-base),
+            text-decoration-color var(--transition-base);
+    }
+
+    .room-credit-link:hover,
+    .room-credit-link:focus-visible {
+        color: var(--color-accent-dark);
+        text-decoration-color: currentColor;
+    }
+
+    :global(html[data-theme="dark"]) .room-credit-link {
+        color: #f3eee6;
+        text-decoration-color: rgba(243, 238, 230, 0.36);
+    }
+
+    :global(html[data-theme="dark"]) .room-credit-link:hover,
+    :global(html[data-theme="dark"]) .room-credit-link:focus-visible {
+        color: var(--color-accent);
+        text-decoration-color: currentColor;
+    }
+
+    @media (pointer: coarse) {
+        .room-credit-link {
+            min-block-size: 2.75rem;
+            margin-block: -0.75rem;
+            padding-inline: 0.25rem;
+        }
+    }
+
+    @media (max-width: 719px) {
+        .room-credit {
+            inset-block-start: 2.75rem;
+            inset-block-end: auto;
+            inset-inline-start: max(1rem, env(safe-area-inset-left, 0px));
+        }
     }
 
     .room-noscript {

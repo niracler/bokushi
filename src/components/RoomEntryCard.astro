@@ -33,6 +33,28 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
                 <span class="room-entry-indicator" aria-hidden="true">→</span>
             </div>
             <p class="room-entry-desc">把 22.8 ㎡ 的一室一厅做成了 3D 箱庭，进来逛逛。</p>
+            <p class="room-entry-credit">
+                <span>创意灵感致谢</span>
+                <a
+                    href="https://www.pseudoyu.com/house"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="room-entry-credit-link underline-link focus-accent"
+                >
+                    pseudoyu<span aria-hidden="true"> ↗</span>
+                    <span class="sr-only">（pseudoyu.com/house，在新标签页打开）</span>
+                </a>
+                <span class="room-entry-credit-sep" aria-hidden="true">·</span>
+                <a
+                    href="https://heyanpo.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="room-entry-credit-link underline-link focus-accent"
+                >
+                    heyanpo<span aria-hidden="true"> ↗</span>
+                    <span class="sr-only">（heyanpo.com，在新标签页打开）</span>
+                </a>
+            </p>
         </div>
     </div>
 </aside>
@@ -179,6 +201,40 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
         line-height: var(--line-height-compact);
         color: var(--color-text-secondary);
         text-wrap: pretty;
+    }
+
+    .room-entry-credit {
+        position: relative;
+        z-index: 2;
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.3rem;
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-compact);
+        color: var(--color-text-muted);
+    }
+
+    .room-entry-credit-sep {
+        opacity: 0.65;
+        user-select: none;
+    }
+
+    .room-entry-credit-link {
+        color: var(--color-text-secondary);
+        font-weight: 500;
+        transition: color var(--transition-base);
+    }
+
+    .room-entry-credit-link:hover,
+    .room-entry-credit-link:focus-visible {
+        color: var(--color-accent-dark);
+    }
+
+    :global(html[data-theme="dark"]) .room-entry-credit-link:hover,
+    :global(html[data-theme="dark"]) .room-entry-credit-link:focus-visible {
+        color: var(--color-accent);
     }
 
     @container room-entry (inline-size >= 30rem) {

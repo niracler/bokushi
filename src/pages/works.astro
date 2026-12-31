@@ -81,20 +81,51 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
                                         <span class="works-host" title={entry.host}>
                                             {entry.host}
                                         </span>
-                                        {entry.repoUrl && (
-                                            <a
-                                                href={entry.repoUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                class="works-repo-link underline-link focus-accent"
-                                            >
-                                                <span>源码</span>
-                                                <span aria-hidden="true">↗</span>
-                                                <span class="sr-only">
-                                                    （GitHub 仓库，在新标签页打开）
+                                        <div class="works-card-links">
+                                            {entry.credits && entry.credits.length > 0 && (
+                                                <span class="works-credits">
+                                                    <span>灵感致谢</span>
+                                                    {entry.credits.map((credit, creditIdx) => (
+                                                        <>
+                                                            {creditIdx > 0 && (
+                                                                <span
+                                                                    class="works-credit-sep"
+                                                                    aria-hidden="true"
+                                                                >
+                                                                    ·
+                                                                </span>
+                                                            )}
+                                                            <a
+                                                                href={credit.url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                class="works-credit-link underline-link focus-accent"
+                                                            >
+                                                                <span>{credit.label}</span>
+                                                                <span aria-hidden="true">↗</span>
+                                                                <span class="sr-only">
+                                                                    （灵感致谢链接，在新标签页打开）
+                                                                </span>
+                                                            </a>
+                                                        </>
+                                                    ))}
                                                 </span>
-                                            </a>
-                                        )}
+                                            )}
+                                            {entry.repoUrl && (
+                                                <a
+                                                    href={entry.repoUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    class="works-repo-link underline-link focus-accent"
+                                                >
+                                                    <span>源码</span>
+                                                    <span aria-hidden="true">↗</span>
+                                                    <span class="sr-only">
+                                                        （GitHub 仓库，在新标签页打开）
+                                                    </span>
+                                                </a>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
                             </article>
@@ -311,9 +342,10 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
         padding-top: var(--space-3);
         border-top: 1px solid var(--color-border-soft);
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: var(--space-3);
+        gap: var(--space-2) var(--space-3);
         min-width: 0;
     }
 
@@ -329,13 +361,36 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
         color: var(--color-text-muted);
     }
 
-    .works-repo-link {
+    .works-card-links {
         position: relative;
         z-index: 2;
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+        margin-inline-start: auto;
+    }
+
+    .works-credits {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-compact);
+        color: var(--color-text-muted);
+    }
+
+    .works-credit-sep {
+        opacity: 0.65;
+        user-select: none;
+    }
+
+    .works-credit-link,
+    .works-repo-link {
         flex-shrink: 0;
         display: inline-flex;
         align-items: center;
-        gap: var(--space-1);
+        gap: 0.15rem;
         font-size: var(--font-size-xs);
         font-weight: 600;
         line-height: var(--line-height-compact);
@@ -344,6 +399,7 @@ const resolveAsset = (path: string): string => `${baseUrl}${path}`;
         transition: color var(--transition-base);
     }
 
+    .works-credit-link:hover,
     .works-repo-link:hover {
         color: var(--color-link-hover);
     }

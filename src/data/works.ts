@@ -1,3 +1,8 @@
+export interface WorkCredit {
+    label: string;
+    url: string;
+}
+
 export interface WorkEntry {
     id: string;
     title: string;
@@ -8,6 +13,7 @@ export interface WorkEntry {
     previewVersion?: string;
     previewAlt: string;
     repoUrl?: string;
+    credits?: readonly WorkCredit[];
 }
 
 export function getWorkPreviewPath(entry: Pick<WorkEntry, "preview" | "previewVersion">): string {
@@ -26,6 +32,10 @@ const HOME_3D_WORK: WorkEntry = {
     previewAlt:
         "Niracler 的小窝 3D 交互式立体户型预览，呈现 22.8 平方米一室一厅的桌搭外设、智能设备与房间光影",
     repoUrl: "https://github.com/niracler/ha-home-3d",
+    credits: [
+        { label: "pseudoyu", url: "https://www.pseudoyu.com/house" },
+        { label: "heyanpo", url: "https://heyanpo.com" },
+    ],
 };
 
 export const ROOM_PREVIEW_PATH = getWorkPreviewPath(HOME_3D_WORK);
