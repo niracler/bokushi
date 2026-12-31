@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ROOM_JSON_PATH = `${REPO_ROOT}public/room-embed/room.json`;
 const ROOM_PAGE_PATH = `${REPO_ROOT}src/pages/room.astro`;
+const HEADERS_PATH = `${REPO_ROOT}public/_headers`;
 
 const FORBIDDEN_PATTERNS = [
     /xiaomi_cn/i,
@@ -64,7 +65,26 @@ test("public/room-embed/room.json is strictly sandboxed and free of private HA i
     );
     const glbPath = `${REPO_ROOT}public${diorama.model}`;
     assert.ok(fs.existsSync(glbPath), `referenced glb model missing: ${glbPath}`);
-    assert.ok(fs.statSync(glbPath).size > 100_000, "glb model should be non-empty");
+    const glbBytes = fs.statSync(glbPath).size;
+    assert.ok(glbBytes > 100_000, "glb model should be non-empty");
+
+    const headersRaw = fs.readFileSync(HEADERS_PATH, "utf8");
+    const escapedModel = diorama.model.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const sizeHeaderMatch = headersRaw.match(
+        new RegExp(
+            `^${escapedModel}\\r?\\n(?:[ \\t]+.+\\r?\\n)*?[ \\t]+X-File-Size:\\s*(\\d+)`,
+            "m",
+        ),
+    );
+    assert.ok(
+        sizeHeaderMatch,
+        `public/_headers must declare X-File-Size for ${diorama.model} so Brotli responses keep deterministic download progress`,
+    );
+    assert.equal(
+        Number(sizeHeaderMatch[1]),
+        glbBytes,
+        `X-File-Size in public/_headers must match exact uncompressed byte size of ${diorama.model}`,
+    );
 });
 
 test("src/pages/room.astro references an existing hakoniwa bundle in public/room-embed/assets/", () => {
