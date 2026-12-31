@@ -1,8 +1,10 @@
 ---
+import roomBundle from "../../public/room-embed/room.json";
 import BaseHead from "../components/BaseHead.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { ROOM_PREVIEW_PATH } from "../data/works";
 import { getLocale, t } from "../i18n/ui";
+import { serializeJsonForHtml } from "../utils/serializeJsonForHtml";
 
 export const prerender = true;
 
@@ -10,18 +12,37 @@ const locale = getLocale(Astro.currentLocale);
 const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 
+const serializedRoomBundle = serializeJsonForHtml(roomBundle);
+const modelPath = roomBundle.card.diorama.model;
+const modelPreloadUrl = modelPath.startsWith("/") ? resolveAsset(modelPath) : modelPath;
+const modelHashMatch = modelPath.match(/home-([a-f0-9]+)\.glb$/);
+const roomConfigVersion = modelHashMatch ? `?v=${modelHashMatch[1]}` : "";
+
 const pageTitle = "Niracler 的小窝";
 const pageDescription =
     "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭，支持桌面与移动端旋转浏览、物件互动与本地灯光沙盒试玩。";
 const previewImage = resolveAsset(ROOM_PREVIEW_PATH);
-const hakoniwaScriptUrl = resolveAsset("/room-embed/assets/hakoniwa-card-eca80f94.min.js");
-const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
+const hakoniwaScriptUrl = resolveAsset("/room-embed/assets/hakoniwa-card-8fb2fea2.min.js");
+const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 ---
 
 <!doctype html>
 <html lang="zh-CN">
     <head>
-        <BaseHead title={pageTitle} description={pageDescription} image={previewImage} />
+        <BaseHead
+            title={pageTitle}
+            description={pageDescription}
+            image={previewImage}
+            preloadFont={false}
+        />
+        <link rel="modulepreload" href={hakoniwaScriptUrl} />
+        <link
+            rel="preload"
+            href={modelPreloadUrl}
+            as="fetch"
+            crossorigin="anonymous"
+            fetchpriority="high"
+        />
     </head>
     <body class="room-page">
         <header class="room-topbar">
@@ -49,7 +70,20 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
                 id="hakoniwa-room"
                 data-config-url={roomConfigUrl}
                 data-base-url={baseUrl}
-            ></hakoniwa-card>
+            >
+                <div class="room-loading-backdrop" slot="loading-backdrop" aria-hidden="true">
+                    <img
+                        src={previewImage}
+                        alt=""
+                        width="1200"
+                        height="750"
+                        fetchpriority="high"
+                        decoding="async"
+                        data-lightbox-skip
+                        class="room-loading-preview"
+                    />
+                </div>
+            </hakoniwa-card>
 
             <noscript>
                 <div class="room-noscript">
@@ -66,6 +100,11 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
             </noscript>
         </main>
 
+        <script
+            id="room-sandbox-config"
+            type="application/json"
+            set:html={serializedRoomBundle}
+        />
         <script type="module" src={hakoniwaScriptUrl}></script>
         <script>
             import "../scripts/room-sandbox";
@@ -184,6 +223,7 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
     }
 
     .room-stage hakoniwa-card {
+        position: relative;
         display: block;
         inline-size: 100%;
         block-size: 100%;
@@ -234,6 +274,33 @@ const roomConfigUrl = resolveAsset("/room-embed/room.json?v=efe52fcd");
         --hakoniwa-night-hairline: rgba(243, 238, 230, 0.14);
         --hakoniwa-night-hairline-strong: rgba(243, 238, 230, 0.28);
         --hakoniwa-night-brand: var(--color-accent);
+    }
+
+    .room-loading-backdrop {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .room-loading-preview {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+        object-fit: cover;
+        object-position: center;
+        transform: scale(1.06);
+        opacity: 0.42;
+        filter: blur(10px) saturate(0.92);
+        mask-image: radial-gradient(ellipse 68% 68% at 50% 48%, #000 32%, transparent 82%);
+        -webkit-mask-image: radial-gradient(ellipse 68% 68% at 50% 48%, #000 32%, transparent 82%);
+    }
+
+    :global(html[data-theme="dark"]) .room-loading-preview {
+        opacity: 0.48;
+        filter: blur(10px) brightness(0.45) contrast(1.08) saturate(0.85);
     }
 
     .room-noscript {

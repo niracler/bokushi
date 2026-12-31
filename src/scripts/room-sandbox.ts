@@ -182,6 +182,18 @@ function applySandboxService(
     };
 }
 
+async function loadSandboxBundle(configUrl: string): Promise<RoomSandboxBundle> {
+    const inlineEl = document.getElementById("room-sandbox-config");
+    if (inlineEl?.textContent) {
+        return JSON.parse(inlineEl.textContent) as RoomSandboxBundle;
+    }
+    const response = await fetch(configUrl, { cache: "no-cache" });
+    if (!response.ok) {
+        throw new Error(`Failed to load room sandbox config (${response.status})`);
+    }
+    return (await response.json()) as RoomSandboxBundle;
+}
+
 async function initRoomSandbox(): Promise<void> {
     const card = document.getElementById("hakoniwa-room") as HakoniwaCardElement | null;
     if (!card) return;
@@ -195,21 +207,10 @@ async function initRoomSandbox(): Promise<void> {
     let configuredTheme: ThemeName = initialTheme;
     let isReady = false;
 
-    const definedPromise = customElements.whenDefined("hakoniwa-card").then(() => {
-        if (!card.hass) {
-            card.hass = {
-                states: {},
-                themes: { darkMode: appliedTheme === "dark" },
-                async callService() {},
-            };
-        }
-    });
-
-    const [response] = await Promise.all([fetch(configUrl, { cache: "no-cache" }), definedPromise]);
-    if (!response.ok) {
-        throw new Error(`Failed to load room sandbox config (${response.status})`);
-    }
-    const bundle = (await response.json()) as RoomSandboxBundle;
+    const [bundle] = await Promise.all([
+        loadSandboxBundle(configUrl),
+        customElements.whenDefined("hakoniwa-card"),
+    ]);
 
     let states: Record<string, HassEntityState> = applyThemePreset(
         { ...bundle.states },

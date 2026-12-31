@@ -103,6 +103,13 @@ test("every non-/* Cache-Control rule detaches inherited Cache-Control with '! C
         "/*.xml must set 1-day Cache-Control",
     );
 
+    const roomPageDirectives = byPattern.get("/room");
+    assert.ok(roomPageDirectives, "Missing header rule for /room");
+    assert.ok(
+        roomPageDirectives.includes("Cache-Control: public, max-age=0, must-revalidate"),
+        "/room must always revalidate so inlined model and script hashes stay fresh across deploys",
+    );
+
     const roomConfigDirectives = byPattern.get("/room-embed/room.json");
     assert.ok(roomConfigDirectives, "Missing header rule for /room-embed/room.json");
     assert.ok(
