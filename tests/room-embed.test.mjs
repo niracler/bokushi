@@ -79,3 +79,33 @@ test("src/pages/room.astro references an existing hakoniwa bundle in public/room
     assert.ok(fs.existsSync(bundlePath), `hakoniwa bundle missing: ${bundlePath}`);
     assert.ok(fs.statSync(bundlePath).size > 100_000, "hakoniwa bundle should be non-empty");
 });
+
+test("src/pages/room.astro preloads JS/GLB in parallel, inlines config, and wires loading backdrop", () => {
+    const source = fs.readFileSync(ROOM_PAGE_PATH, "utf8");
+
+    assert.match(
+        source,
+        /preloadFont=\{false\}/,
+        "room.astro should disable competing font preload",
+    );
+    assert.match(
+        source,
+        /<link rel="modulepreload" href=\{hakoniwaScriptUrl\} \/>/,
+        "room.astro must modulepreload the hakoniwa card script",
+    );
+    assert.match(
+        source,
+        /<link[\s\S]*rel="preload"[\s\S]*href=\{modelPreloadUrl\}[\s\S]*as="fetch"[\s\S]*crossorigin="anonymous"[\s\S]*fetchpriority="high"/,
+        "room.astro must preload the GLB model as CORS fetch with high priority",
+    );
+    assert.match(
+        source,
+        /id="room-sandbox-config"[\s\S]*type="application\/json"/,
+        "room.astro must inline room sandbox config to eliminate an extra RTT",
+    );
+    assert.match(
+        source,
+        /slot="loading-backdrop"[\s\S]*fetchpriority="high"/,
+        "room.astro must project a high-priority preview image into the loading-backdrop slot",
+    );
+});
