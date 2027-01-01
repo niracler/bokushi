@@ -37,7 +37,10 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         {
             featuredWork && (
                 <section aria-labelledby="featured-work-heading" class="works-featured">
-                    <article class="work-lead" data-work-id={featuredWork.id}>
+                    <article
+                        class="surface-card surface-card--flat surface-card--compact work-lead"
+                        data-work-id={featuredWork.id}
+                    >
                         <img
                             src={resolveAsset(getWorkPreviewPath(featuredWork))}
                             alt={featuredWork.previewAlt}
@@ -115,7 +118,10 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
                         const isExternal = /^https?:\/\//.test(entry.url);
                         const cardHref = isExternal ? entry.url : resolveAsset(entry.url);
                         return (
-                            <article class="work-item" data-work-id={entry.id}>
+                            <article
+                                class="surface-card surface-card--flat surface-card--compact work-item"
+                                data-work-id={entry.id}
+                            >
                                 <img
                                     src={resolveAsset(getWorkPreviewPath(entry))}
                                     alt={entry.previewAlt}
@@ -222,9 +228,10 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         position: relative;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-3);
+        row-gap: var(--space-3);
         align-content: start;
-        border-radius: var(--radius-md);
+        border: 1px solid var(--color-border);
+        overflow: hidden;
     }
 
     .work-lead-media {
@@ -234,12 +241,12 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         aspect-ratio: 16 / 10;
         object-fit: cover;
         object-position: center;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--color-border);
+        border: 0;
+        border-block-end: 1px solid var(--color-border);
+        border-radius: 0;
         box-shadow: none;
         background: var(--color-bg-muted);
         cursor: inherit;
-        transition: border-color var(--transition-base);
     }
 
     :global(html[data-theme="dark"]) .work-lead-media,
@@ -251,6 +258,7 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         position: static;
         display: block;
         margin: var(--space-2) 0 0;
+        padding-inline: var(--space-5);
         font-size: var(--font-size-xl);
         font-weight: 700;
         line-height: var(--line-height-tight);
@@ -261,6 +269,7 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
 
     .work-lead-desc {
         margin: 0;
+        padding-inline: var(--space-5);
         max-inline-size: 46ch;
         font-size: var(--font-size-base);
         line-height: var(--line-height-relaxed);
@@ -271,7 +280,8 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
     .work-lead-footer {
         display: grid;
         gap: var(--space-3);
-        margin-block-start: var(--space-2);
+        margin-block-start: var(--space-1);
+        padding: 0 var(--space-5) var(--space-5);
     }
 
     .work-lead-actions {
@@ -311,8 +321,11 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
     @media (min-width: 768px) {
         .work-lead:has(> img) {
             grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
-            grid-template-rows: 1fr auto auto auto 1fr;
-            column-gap: var(--space-8);
+            grid-template-rows: minmax(var(--space-6), 1fr) auto auto auto minmax(
+                    var(--space-6),
+                    1fr
+                );
+            column-gap: 0;
             row-gap: var(--space-3);
             align-items: start;
         }
@@ -320,22 +333,28 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         .work-lead:has(> img) > .work-lead-media {
             grid-column: 1;
             grid-row: 1 / -1;
+            block-size: 100%;
+            border-block-end: 0;
+            border-inline-end: 1px solid var(--color-border);
         }
 
         .work-lead:has(> img) > .work-lead-title {
             grid-column: 2;
             grid-row: 2;
             margin-block-start: 0;
+            padding-inline: var(--space-8);
         }
 
         .work-lead:has(> img) > .work-lead-desc {
             grid-column: 2;
             grid-row: 3;
+            padding-inline: var(--space-8);
         }
 
         .work-lead:has(> img) > .work-lead-footer {
             grid-column: 2;
             grid-row: 4;
+            padding: 0 var(--space-8);
         }
     }
 
@@ -348,8 +367,8 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
     .works-grid {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        column-gap: var(--space-8);
-        row-gap: var(--space-8);
+        column-gap: var(--space-6);
+        row-gap: var(--space-6);
     }
 
     .work-item {
@@ -358,7 +377,8 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         grid-template-rows: auto auto 1fr auto;
         row-gap: var(--space-2);
         min-inline-size: 0;
-        border-radius: var(--radius-md);
+        border: 1px solid var(--color-border);
+        overflow: hidden;
     }
 
     @media (min-width: 720px) {
@@ -370,11 +390,11 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         .work-item {
             grid-row: span 4;
             grid-template-rows: subgrid;
-            padding-block-end: var(--space-8);
+            margin-block-end: var(--space-4);
         }
 
         .work-item:nth-last-child(-n + 2) {
-            padding-block-end: 0;
+            margin-block-end: 0;
         }
     }
 
@@ -385,18 +405,19 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         aspect-ratio: 16 / 10;
         object-fit: cover;
         object-position: top center;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--color-border);
+        border: 0;
+        border-block-end: 1px solid var(--color-border);
+        border-radius: 0;
         box-shadow: none;
         background: var(--color-bg-muted);
         cursor: inherit;
-        transition: border-color var(--transition-base);
     }
 
     .work-item-title {
         position: static;
         display: block;
         margin: var(--space-2) 0 0;
+        padding-inline: var(--space-5);
         min-inline-size: 0;
         font-size: var(--font-size-lg);
         font-weight: 700;
@@ -408,6 +429,7 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
 
     .work-item-desc {
         margin: 0;
+        padding-inline: var(--space-5);
         font-size: var(--font-size-sm);
         line-height: var(--line-height-relaxed);
         color: var(--color-text-secondary);
@@ -421,6 +443,7 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         justify-content: space-between;
         gap: var(--space-1) var(--space-4);
         margin-block-start: var(--space-1);
+        padding: 0 var(--space-5) var(--space-4);
         min-inline-size: 0;
         font-size: var(--font-size-xs);
         line-height: var(--line-height-compact);
@@ -463,10 +486,10 @@ const creditSeparator = (credits: readonly WorkCredit[], index: number): string 
         z-index: 1;
     }
 
-    .work-lead:has(a.work-card-link:hover) .work-lead-media,
-    .work-lead:has(a.work-card-link:focus-visible) .work-lead-media,
-    .work-item:has(a.work-card-link:hover) .work-item-media,
-    .work-item:has(a.work-card-link:focus-visible) .work-item-media {
+    .work-lead:has(a.work-card-link:hover),
+    .work-lead:has(a.work-card-link:focus-visible),
+    .work-item:has(a.work-card-link:hover),
+    .work-item:has(a.work-card-link:focus-visible) {
         border-color: var(--color-accent);
     }
 
