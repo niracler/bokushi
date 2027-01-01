@@ -8,7 +8,7 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
 ---
 
 <aside class="room-entry-wrap" aria-label="Niracler 的小窝入口">
-    <article class="surface-card surface-card--flat surface-card--compact room-entry-card">
+    <a href={roomHref} class="surface-card surface-card--flat surface-card--compact room-entry-card focus-accent">
         <img
             src={previewSrc}
             alt="Niracler 的小窝 3D 立体户型预览，展示 22.8 平方米一室一厅的桌搭外设与日常物件"
@@ -20,31 +20,9 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
             class="room-entry-image"
         />
 
-        <h2 class="room-entry-title">
-            <a href={roomHref} class="room-entry-link focus-accent">Niracler 的小窝</a>
-        </h2>
-
-        <p class="room-entry-desc">把 22.8 ㎡ 的一室一厅做成了 3D 箱庭，进来逛逛。</p>
-
-        <footer class="room-entry-credit">
-            灵感源自{" "}
-            <a
-                href="https://www.pseudoyu.com/house"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="room-entry-credit-link focus-accent"
-                >pseudoyu<span class="sr-only">（pseudoyu.com/house，在新标签页打开）</span></a
-            >{" "}
-            与{" "}
-            <a
-                href="https://heyanpo.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="room-entry-credit-link focus-accent"
-                >heyanpo<span class="sr-only">（heyanpo.com，在新标签页打开）</span></a
-            >
-        </footer>
-    </article>
+        <span class="room-entry-title">Niracler 的小窝</span>
+        <span class="room-entry-desc">把 22.8 ㎡ 的一室一厅做成了 3D 箱庭，进来逛逛。</span>
+    </a>
 </aside>
 
 <style>
@@ -54,12 +32,18 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
     }
 
     .room-entry-card {
-        position: relative;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         overflow: hidden;
         border: 1px solid var(--color-border);
         background: var(--color-bg-muted);
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .room-entry-card:hover,
+    .room-entry-card:focus-visible {
+        border-color: var(--color-accent);
     }
 
     .room-entry-image {
@@ -81,9 +65,7 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
     }
 
     .room-entry-title {
-        position: static;
         display: block;
-        margin: 0;
         padding: var(--space-4) var(--space-4) 0;
         font-size: var(--font-size-lg);
         font-weight: 700;
@@ -91,100 +73,26 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
         letter-spacing: -0.01em;
         color: var(--color-text-primary);
         text-wrap: balance;
+        transition: color var(--transition-base);
+    }
+
+    .room-entry-card:hover .room-entry-title,
+    .room-entry-card:focus-visible .room-entry-title {
+        color: var(--color-accent-dark);
+    }
+
+    :global(html[data-theme="dark"]) .room-entry-card:hover .room-entry-title,
+    :global(html[data-theme="dark"]) .room-entry-card:focus-visible .room-entry-title {
+        color: var(--color-accent);
     }
 
     .room-entry-desc {
-        margin: 0;
-        padding: var(--space-1) var(--space-4) 0;
+        display: block;
+        padding: var(--space-1) var(--space-4) var(--space-4);
         font-size: var(--font-size-sm);
         line-height: var(--line-height-compact);
         color: var(--color-text-secondary);
         text-wrap: pretty;
-    }
-
-    .room-entry-credit {
-        margin: 0;
-        padding: var(--space-2) var(--space-4) var(--space-4);
-        font-size: var(--font-size-xs);
-        line-height: var(--line-height-compact);
-        color: var(--color-text-muted);
-    }
-
-    .room-entry-link {
-        color: inherit;
-        text-decoration: none;
-        transition: color var(--transition-base);
-    }
-
-    .room-entry-link::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: var(--radius-md);
-    }
-
-    .room-entry-link:focus-visible {
-        outline: none;
-    }
-
-    .room-entry-card:has(a.room-entry-link) a:not(.room-entry-link) {
-        position: relative;
-        z-index: 1;
-    }
-
-    .room-entry-card:has(a.room-entry-link:hover),
-    .room-entry-card:has(a.room-entry-link:focus-visible) {
-        border-color: var(--color-accent);
-    }
-
-    .room-entry-card:has(a.room-entry-link:hover) .room-entry-title,
-    .room-entry-card:has(a.room-entry-link:focus-visible) .room-entry-title {
-        color: var(--color-accent-dark);
-    }
-
-    :global(html[data-theme="dark"]) .room-entry-card:has(a.room-entry-link:hover) .room-entry-title,
-    :global(html[data-theme="dark"])
-        .room-entry-card:has(a.room-entry-link:focus-visible)
-        .room-entry-title {
-        color: var(--color-accent);
-    }
-
-    .room-entry-card:has(a.room-entry-link:focus-visible) {
-        outline: 2px solid var(--color-accent-soft);
-        outline-offset: 2px;
-    }
-
-    .room-entry-credit-link {
-        color: var(--color-text-primary);
-        font-weight: 500;
-        text-decoration: underline;
-        text-decoration-thickness: 1px;
-        text-underline-offset: 4px;
-        text-decoration-color: color-mix(in srgb, currentColor 24%, transparent);
-        border-radius: var(--radius-xs);
-        transition:
-            color var(--transition-base),
-            text-decoration-color var(--transition-base);
-    }
-
-    .room-entry-credit-link:hover,
-    .room-entry-credit-link:focus-visible {
-        color: var(--color-accent-dark);
-        text-decoration-color: currentColor;
-    }
-
-    :global(html[data-theme="dark"]) .room-entry-credit-link:hover,
-    :global(html[data-theme="dark"]) .room-entry-credit-link:focus-visible {
-        color: var(--color-accent);
-        text-decoration-color: currentColor;
-    }
-
-    @media (pointer: coarse) {
-        .room-entry-credit-link {
-            display: inline-flex;
-            align-items: center;
-            min-block-size: 2.75rem;
-        }
     }
 
     @container room-entry (inline-size >= 30rem) {
@@ -195,7 +103,7 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
 
         .room-entry-card:has(> img) > .room-entry-image {
             grid-column: 1;
-            grid-row: 1 / 4;
+            grid-row: 1 / 3;
             block-size: 100%;
             aspect-ratio: auto;
             border-block-end: none;
@@ -211,11 +119,7 @@ const previewSrc = resolveAsset(ROOM_PREVIEW_PATH);
         }
 
         .room-entry-desc {
-            padding: var(--space-1) var(--space-5) 0;
-        }
-
-        .room-entry-credit {
-            padding: var(--space-2) var(--space-5) var(--space-4);
+            padding: var(--space-1) var(--space-5) var(--space-4);
         }
     }
 </style>

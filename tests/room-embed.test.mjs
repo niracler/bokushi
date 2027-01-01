@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import * as nodeModule from "node:module";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { load, resolve } from "./extensionless-typescript-loader.mjs";
+
+if (typeof nodeModule.registerHooks === "function") {
+    nodeModule.registerHooks({ load, resolve });
+} else {
+    nodeModule.register("./extensionless-typescript-loader.mjs", import.meta.url);
+}
+
+const { ROOM_JOURNAL } = await import("../src/data/room-journal.ts");
 
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ROOM_JSON_PATH = `${REPO_ROOT}public/room-embed/room.json`;
@@ -128,4 +138,45 @@ test("src/pages/room.astro preloads JS/GLB in parallel, inlines config, and wire
         /slot="loading-backdrop"[\s\S]*fetchpriority="high"/,
         "room.astro must project a high-priority preview image into the loading-backdrop slot",
     );
+});
+
+test("ROOM_JOURNAL references valid room.json exhibit/targets and https attribution links", () => {
+    const bundle = JSON.parse(fs.readFileSync(ROOM_JSON_PATH, "utf8"));
+    const exhibitIds = new Set(bundle.card.diorama.exhibits.map((e) => e.id));
+    const interactiveIds = new Set([
+        ...bundle.card.diorama.bindings.map((b) => b.id),
+        ...exhibitIds,
+    ]);
+
+    assert.ok(
+        exhibitIds.has(ROOM_JOURNAL.trigger_exhibit),
+        `ROOM_JOURNAL.trigger_exhibit (${ROOM_JOURNAL.trigger_exhibit}) must exist in room.json exhibits`,
+    );
+    assert.ok(ROOM_JOURNAL.preface.title.trim().length > 0);
+    assert.ok(ROOM_JOURNAL.preface.note.trim().length > 0);
+    assert.ok(
+        Array.isArray(ROOM_JOURNAL.preface.links) && ROOM_JOURNAL.preface.links.length >= 2,
+        "ROOM_JOURNAL.preface.links should credit pseudoyu and heyanpo",
+    );
+
+    const allLinks = [
+        ...(ROOM_JOURNAL.preface.links ?? []),
+        ...ROOM_JOURNAL.entries.flatMap((e) => e.links ?? []),
+    ];
+    for (const link of allLinks) {
+        assert.ok(link.label.trim().length > 0);
+        assert.match(link.url, /^https:\/\//);
+    }
+
+    for (const entry of ROOM_JOURNAL.entries) {
+        assert.ok(entry.date.trim().length > 0);
+        assert.ok(entry.title.trim().length > 0);
+        assert.ok(entry.note.trim().length > 0);
+        if (entry.target) {
+            assert.ok(
+                interactiveIds.has(entry.target),
+                `Journal entry target (${entry.target}) must exist in room.json`,
+            );
+        }
+    }
 });
