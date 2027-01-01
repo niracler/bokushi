@@ -43,10 +43,10 @@ export const ROOM_JOURNAL: RoomJournalConfig = {
     preface: {
         label: "扉页",
         title: "把 22.8 ㎡ 搬进浏览器",
-        note: "最早刷到 pseudoyu 的 3D 小屋（和他致谢的 heyanpo）时一眼心动，在便笺本上画下草图，动手搭出了这间可互动的微缩箱庭。",
+        note: "最早刷到 pseudoyu 的 3D 小屋和他做的 heyanpo 时一眼心动，在便笺本上画下草图，动手搭出了这间可互动的微缩箱庭。",
         links: [
-            { label: "pseudoyu 的小屋", url: "https://www.pseudoyu.com/house" },
             { label: "heyanpo", url: "https://heyanpo.com" },
+            { label: "pseudoyu 的小屋", url: "https://www.pseudoyu.com/house" },
             { label: "Hakoniwa 源码", url: "https://github.com/niracler/hakoniwa" },
         ],
     },

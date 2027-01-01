@@ -84,8 +84,8 @@ test("every work entry has non-empty fields and valid https or internal route UR
     const home3d = WORKS.find((entry) => entry.id === "home-3d");
     assert.equal(home3d?.repoUrl, "https://github.com/niracler/ha-home-3d");
     assert.deepEqual(home3d?.credits, [
-        { label: "pseudoyu", url: "https://www.pseudoyu.com/house" },
-        { label: "heyanpo", url: "https://heyanpo.com" },
+        { label: "pseudoyu 的 heyanpo", url: "https://heyanpo.com" },
+        { label: "pseudoyu.com/house", url: "https://www.pseudoyu.com/house" },
     ]);
 
     const encore = WORKS.find((entry) => entry.id === "encore");
