@@ -65,10 +65,28 @@ test("every work entry has non-empty fields and valid https or internal route UR
             assert.equal(parsedRepo.protocol, "https:");
             assert.ok(parsedRepo.hostname.length > 0, `${entry.id} repoUrl must have a hostname`);
         }
+
+        if (entry.credits !== undefined) {
+            assert.ok(Array.isArray(entry.credits) && entry.credits.length > 0);
+            for (const credit of entry.credits) {
+                assert.ok(
+                    credit.label.trim().length > 0,
+                    `${entry.id} credit label must be non-empty`,
+                );
+                assert.match(credit.url, /^https:\/\//, `${entry.id} credit url must use https://`);
+                const parsedCredit = new URL(credit.url);
+                assert.equal(parsedCredit.protocol, "https:");
+                assert.ok(parsedCredit.hostname.length > 0);
+            }
+        }
     }
 
     const home3d = WORKS.find((entry) => entry.id === "home-3d");
     assert.equal(home3d?.repoUrl, "https://github.com/niracler/ha-home-3d");
+    assert.deepEqual(home3d?.credits, [
+        { label: "pseudoyu 的 heyanpo", url: "https://heyanpo.com" },
+        { label: "pseudoyu.com/house", url: "https://www.pseudoyu.com/house" },
+    ]);
 
     const encore = WORKS.find((entry) => entry.id === "encore");
     assert.equal(encore?.repoUrl, "https://github.com/niracler/encore");

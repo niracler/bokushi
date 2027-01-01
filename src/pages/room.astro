@@ -2,8 +2,10 @@
 import roomBundle from "../../public/room-embed/room.json";
 import BaseHead from "../components/BaseHead.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
+import { ROOM_JOURNAL } from "../data/room-journal";
 import { ROOM_PREVIEW_PATH } from "../data/works";
 import { getLocale, t } from "../i18n/ui";
+import "../styles/journal-font.css";
 import { serializeJsonForHtml } from "../utils/serializeJsonForHtml";
 
 export const prerender = true;
@@ -12,7 +14,14 @@ const locale = getLocale(Astro.currentLocale);
 const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 const resolveAsset = (path: string): string => `${baseUrl}${path}`;
 
-const serializedRoomBundle = serializeJsonForHtml(roomBundle);
+const mergedRoomBundle = {
+    ...roomBundle,
+    card: {
+        ...roomBundle.card,
+        journal: ROOM_JOURNAL,
+    },
+};
+const serializedRoomBundle = serializeJsonForHtml(mergedRoomBundle);
 const modelPath = roomBundle.card.diorama.model;
 const modelPreloadUrl = modelPath.startsWith("/") ? resolveAsset(modelPath) : modelPath;
 const modelHashMatch = modelPath.match(/home-([a-f0-9]+)\.glb$/);
@@ -22,7 +31,7 @@ const pageTitle = "Niracler 的小窝";
 const pageDescription =
     "22.8㎡ 一室一厅的交互式 3D/2D 微缩箱庭，支持桌面与移动端旋转浏览、物件互动与本地灯光沙盒试玩。";
 const previewImage = resolveAsset(ROOM_PREVIEW_PATH);
-const hakoniwaScriptUrl = resolveAsset("/room-embed/assets/hakoniwa-card-55262ed3.min.js");
+const hakoniwaScriptUrl = resolveAsset("/room-embed/assets/hakoniwa-card-1bfe96ce.min.js");
 const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 ---
 
@@ -48,7 +57,20 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
         <header class="room-topbar">
             <nav class="room-topbar-nav" aria-label="小窝页面导航">
                 <a href={resolveAsset("/")} class="room-back-link focus-accent">
-                    <span aria-hidden="true">←</span>
+                    <svg
+                        class="room-back-icon"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 14 14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M8.75 3.25 5 7l3.75 3.75"></path>
+                    </svg>
                     <span class="room-label-full">{t(locale, "site.title")}</span>
                     <span class="room-label-short">博客</span>
                 </a>
@@ -89,13 +111,13 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
 
             <noscript>
                 <div class="room-noscript">
-                    <div class="surface-card room-noscript-card">
+                    <div class="surface-card surface-card--flat room-noscript-card">
                         <h2>需要启用 JavaScript</h2>
                         <p>
                             当前浏览器未启用 JavaScript，无法加载交互式 3D 小窝；你可以先阅读文字版好物清单。
                         </p>
                         <a href={resolveAsset("/plrom")} class="underline-link focus-accent">
-                            前往心头好清单 →
+                            前往心头好清单
                         </a>
                     </div>
                 </div>
@@ -132,6 +154,18 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
         color: var(--color-text-primary);
     }
 
+    @media (max-height: 420px) {
+        .room-page {
+            block-size: auto;
+            min-block-size: 100dvh;
+            overflow-y: auto;
+        }
+
+        .room-stage {
+            min-block-size: 22.5rem;
+        }
+    }
+
     :global(html[data-theme="dark"]) .room-page {
         background: #26221e;
     }
@@ -163,7 +197,7 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     .room-action-link {
         display: inline-flex;
         align-items: center;
-        gap: var(--space-1);
+        gap: 0.25rem;
         min-block-size: 2rem;
         padding-inline: var(--space-2);
         border-radius: var(--radius-sm);
@@ -179,9 +213,20 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
     }
 
     .room-back-link {
-        padding-inline-start: 0;
+        padding-inline-start: 0.125rem;
         color: var(--color-text-primary);
         font-weight: 600;
+    }
+
+    .room-back-icon {
+        flex-shrink: 0;
+        opacity: 0.72;
+        transition: opacity var(--transition-base);
+    }
+
+    .room-back-link:hover .room-back-icon,
+    .room-back-link:focus-visible .room-back-icon {
+        opacity: 1;
     }
 
     .room-label-short {
@@ -252,6 +297,8 @@ const roomConfigUrl = resolveAsset(`/room-embed/room.json${roomConfigVersion}`);
         --ha-card-border-width: 0px;
         --ha-card-border-color: transparent;
         --ha-card-box-shadow: none;
+        --hakoniwa-journal-font:
+            "LXGW WenKai", "Hannotate SC", "Kaiti SC", "STKaiti", "KaiTi", cursive, serif;
         --hakoniwa-bg: #f7f4ee;
         --hakoniwa-surface: #fdfbf7;
         --hakoniwa-surface-solid: #fdfbf7;

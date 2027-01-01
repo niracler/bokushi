@@ -7,7 +7,7 @@
         "default_mode": "3d",
         "theme_mode": "auto",
         "diorama": {
-            "model": "/room-embed/assets/home-f4bf640d.glb",
+            "model": "/room-embed/assets/home-9d39ade0.glb",
             "north_angle": 90,
             "environment": {
                 "sun_entity": "sun.sun",
@@ -459,6 +459,19 @@
                     "category": "健康设备",
                     "interaction": "pulse",
                     "note": "用于测量体重、体脂率等身体数据，可以和小米运动健康 App 联动。"
+                },
+                {
+                    "id": "ex_rhodia",
+                    "object": "furniture:liv_rhodia_pad",
+                    "name": "Rhodia 橙色便笺本",
+                    "room": "living_room",
+                    "brand": "Rhodia",
+                    "model": "N°16 橙色头钉便笺本",
+                    "category": "文具与手账",
+                    "interaction": "pulse",
+                    "azimuth": 186,
+                    "polar": 35,
+                    "note": "书桌桌角的手写小窝手账，点开翻翻这间 22.8 ㎡ 的记录。"
                 }
             ]
         }
